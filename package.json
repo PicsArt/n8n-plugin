@@ -85,6 +85,7 @@
   "packageManager": "pnpm@9.15.9",
   "pnpm": {
     "overrides": {
+      "cross-spawn@7": "7.1.0",
       "form-data@4": "^4.0.6",
       "lodash@4": "^4.18.1",
       "n8n-workflow@2.16.0>uuid": "11.1.1",
