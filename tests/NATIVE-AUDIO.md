@@ -1,0 +1,20 @@
+# Native audio completion smoke tests
+
+`scripts/validate-native-audio.py` imports the supplied npm tarball into an isolated n8n container and executes the actual audio node through n8n's workflow engine. This complements the mocked-context unit tests; it is not a live Picsart API or OAuth consent test.
+
+Prerequisites: Python3, Docker, a candidate tarball, and an existing local Docker image with `n8n` on PATH and its modules at `/usr/local/lib/node_modules/n8n/node_modules`. The test does not install an image. Our verified runtime was n8n2.45.6; the output records the image digest, actual runtime version and tarball SHA-256.
+
+Build and pack the candidate using the normal repository checks, then run each case with its own evidence output:
+
+```sh
+python3 scripts/validate-native-audio.py --archive /absolute/path/candidate.tgz --image YOUR_LOCAL_N8N_IMAGE --case completed --output /tmp/audio-completed.json
+python3 scripts/validate-native-audio.py --archive /absolute/path/candidate.tgz --image YOUR_LOCAL_N8N_IMAGE --case mismatched --output /tmp/audio-mismatched.json
+python3 scripts/validate-native-audio.py --archive /absolute/path/candidate.tgz --image YOUR_LOCAL_N8N_IMAGE --case failed --output /tmp/audio-failed.json
+python3 scripts/validate-native-audio.py --archive /absolute/path/candidate.tgz --image YOUR_LOCAL_N8N_IMAGE --case missing-media --output /tmp/audio-missing-media.json
+```
+
+Every run uses a unique disposable container, temporary database, inactive workflow, synthetic OAuth credential and `--network none`. A test-only HTTPS adapter routes the expected Picsart host to a loopback fixture server. The packaged node, credential helper and polling code remain unchanged. The fixture URL is deliberately non-live. No real account, media, credit balance or environment secret is required. Cleanup runs even when assertions fail.
+
+Assertions cover exactly one submission followed by two result reads, at least1.9seconds between polling requests, bearer/header injection from the synthetic credential, request parameter mapping, full-envelope preservation, final URL mapping and paired-item linkage. Negative cases must preserve the accepted task ID, suppress final URLs and instruct recovery without resubmission. The FAILED and missing-media envelopes are deliberate synthetic cases.
+
+These checks do not prove real token refresh, provider availability, task expiry after the full polling limit, video-node behavior, UI rendering, or public-package deployment. Run the other regression and live-validation checks separately. Do not point the test at a production database or supply production credentials.

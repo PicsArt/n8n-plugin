@@ -1,0 +1,100 @@
+"""Native packaged-node execution with synthetic loopback fixtures; no live API calls."""
+import argparse, hashlib, json, pathlib, subprocess, tempfile, uuid
+
+parser=argparse.ArgumentParser()
+parser.add_argument('--case',choices=['completed','mismatched','failed','missing-media'],default='completed')
+parser.add_argument('--archive',type=pathlib.Path,required=True,help='Candidate npm tarball to test')
+parser.add_argument('--image',default='picsart-n8n-oauth-security-review:latest',help='Existing local image with n8n on PATH; no image installation performed')
+parser.add_argument('--output',type=pathlib.Path,required=True,help='Evidence JSON output path')
+args=parser.parse_args()
+case=args.case
+
+archive=args.archive.resolve(strict=True)
+image=args.image
+name='picsart-completion-'+uuid.uuid4().hex[:8]
+fixture={'status':'success','response':{'id':'synthetic-audio-task','status':'COMPLETED','result':{'url':'https://fixture.invalid/audio.mp3','items':[{'url':'https://fixture.invalid/audio.mp3','metadata':{'fixture':True}}],'model':'elevenlabs-music-v2'},'usage':{'credits':0},'futureField':{'preserve':True}}}
+live={'url':fixture['response']['result']['url'],'urls':[fixture['response']['result']['url']]}
+task=fixture['response']['id']
+if case=='mismatched': fixture['response']['id']='different-task'
+if case=='failed': fixture['response']['status']='FAILED'
+if case=='missing-media': fixture['response']['result']={}
+
+def run(*args):
+    p = subprocess.run(['docker', *args], capture_output=True, text=True, timeout=90)
+    if p.returncode: raise RuntimeError(p.stdout + '\n' + p.stderr)
+    return p.stdout
+
+# Transport interception is test-only. The packaged node, OAuth helper, workflow
+# engine, polling delay and output processing remain unmodified. Network is none.
+preload = r'''
+const http=require('http'),https=require('https'),fs=require('fs');
+const fixture=JSON.parse(fs.readFileSync('/tmp/fixture.json'));
+const task=fs.readFileSync('/tmp/task.txt','utf8');
+let gets=0;
+const server=http.createServer((req,res)=>{
+ let body='';req.on('data',chunk=>body+=chunk);req.on('end',()=>{
+  const path='/workflows/v1/models/';
+  const log={method:req.method,path:req.url,time:Date.now(),oauth:req.headers.authorization==='Bearer synthetic-invalid-not-a-secret',platform:req.headers.platform,touchpoint:req.headers['x-touchpoint']};
+  let output;
+  if(req.method==='POST'&&req.url===path+'submit'){
+   log.body=JSON.parse(body);output={status:'success',response:{id:task,status:'ACCEPTED'}};
+  }else if(req.method==='GET'&&req.url===path+task+'/result'){
+   gets++;output=gets===1?{status:'success',response:{id:task,status:'IN_PROGRESS'}}:fixture;
+  }else{res.statusCode=500;output={error:'Unexpected fixture request'};}
+  fs.appendFileSync('/tmp/requests.jsonl',JSON.stringify(log)+'\n');
+  res.setHeader('content-type','application/json');res.end(JSON.stringify(output));
+ });
+});
+server.listen(18443,'127.0.0.1');server.unref();
+https.request=function(options,callback){
+ if(typeof options!=='object'||!['api.picsart.com'].includes(options.hostname||options.host))throw new Error('Fixture transport refuses unexpected destination');
+ const local={...options,protocol:'http:',hostname:'127.0.0.1',host:'127.0.0.1',port:18443,agent:false};delete local.href;
+ return http.request(local,callback);
+};
+'''
+nodes=[dict(id='start',name='Start',type='n8n-nodes-base.manualTrigger',typeVersion=1,position=[0,0],parameters={}),dict(id='audio',name='Music',type='@picsart/n8n-nodes-picsart-creative-apis.picsartAudio',typeVersion=1,position=[300,0],parameters={'operation':'generate_music','model':'elevenlabs-music-v2','prompt':'Isolated completion fixture','advanced':{'duration':10,'isInstrumental':True}},credentials={'picsartOAuth2Api':{'id':'SyntheticOnly','name':'Synthetic only'}})]
+workflow=dict(id='AudioCompletionDec10',name='Isolated recorded audio completion',active=False,nodes=nodes,connections={'Start':{'main':[[{'node':'Music','type':'main','index':0}]]}},settings={'executionOrder':'v1'})
+if case!='completed': nodes[1]['continueOnFail']=True
+with tempfile.TemporaryDirectory(prefix='picsart-audio-completion-') as temp:
+    t=pathlib.Path(temp)
+    (t/'workflow.json').write_text(json.dumps(workflow))
+    (t/'fixture.json').write_text(json.dumps(fixture))
+    (t/'task.txt').write_text(task)
+    (t/'preload.cjs').write_text(preload)
+    (t/'credentials.json').write_text(json.dumps([{'id':'SyntheticOnly','name':'Synthetic only','type':'picsartOAuth2Api','data':{'oauthTokenData':{'access_token':'synthetic-invalid-not-a-secret','token_type':'Bearer'}}}]))
+    try:
+        run('run','--pull','never','-d','--name',name,'--network','none','--tmpfs','/home/node/.n8n:uid=1000,gid=1000,mode=0700','--mount',f'type=bind,src={archive},dst=/tmp/candidate.tgz,readonly','-e','NODE_PATH=/usr/local/lib/node_modules/n8n/node_modules','-e','N8N_DIAGNOSTICS_ENABLED=false','-e','N8N_VERSION_NOTIFICATIONS_ENABLED=false','--entrypoint','/bin/sh',image,'-c','sleep 300')
+        package='/home/node/.n8n/nodes/node_modules/@picsart/n8n-nodes-picsart-creative-apis'
+        run('exec',name,'mkdir','-p',package)
+        run('exec',name,'tar','-xzf','/tmp/candidate.tgz','-C',package,'--strip-components=1')
+        for f in t.iterdir(): run('cp',str(f),name+':/tmp/'+f.name)
+        run('exec',name,'n8n','import:credentials','--input=/tmp/credentials.json')
+        run('exec',name,'n8n','import:workflow','--input=/tmp/workflow.json')
+        raw=run('exec','-e','NODE_OPTIONS=--require=/tmp/preload.cjs',name,'n8n','execute','--id=AudioCompletionDec10','--rawOutput')
+        result=json.JSONDecoder().raw_decode(raw[raw.index('{\n  "data"'):])[0]
+        assert result['finished'] and result['status']=='success'
+        item=result['data']['resultData']['runData']['Music'][0]['data']['main'][0][0]
+        o=item['json']
+        assert o['task_id']==task
+        if case=='completed':
+            assert o['completed'] is True
+            assert o['api_response']==fixture and o['result']==fixture['response']['result']
+            assert o['url']==live['url'] and o['urls']==live['urls']
+        else:
+            assert o['completed'] is False and 'url' not in o and 'urls' not in o
+            expected={'mismatched':'mismatched task ID','failed':'failed or returned an unknown status','missing-media':'contains no media'}[case]
+            assert expected in o['error'],o
+            assert 'Do not automatically resubmit' in o['recovery']
+        assert item['pairedItem']=={'item':0}
+        requests=[json.loads(line) for line in run('exec',name,'cat','/tmp/requests.jsonl').splitlines()]
+        assert [r['method'] for r in requests]==['POST','GET','GET'],requests
+        assert all(r['oauth'] and r['platform']=='api' and r['touchpoint']=='sdk' for r in requests)
+        assert requests[2]['time']-requests[1]['time']>=1900
+        assert requests[0]['body']=={'params':{'model':'elevenlabs-music-v2','params':{'duration':10,'isInstrumental':True,'prompt':'Isolated completion fixture'}}}
+        evidence={'package_sha256':hashlib.sha256(archive.read_bytes()).hexdigest(),'image_id':run('image','inspect',image,'--format','{{.Id}}').strip(),'n8n_version':run('exec',name,'n8n','--version').strip(),'network':'none','active':False,'credentials':'synthetic only','requests':requests,'output':o,'pairedItem':item['pairedItem'],'credits_spent':0,'scope':'Native packaged-node import/execution with intercepted loopback HTTP and synthetic fixture; not live OAuth or provider execution'}
+        evidence['case']=case
+        args.output.parent.mkdir(parents=True,exist_ok=True)
+        args.output.write_text(json.dumps(evidence,indent=2)+'\n')
+        print(json.dumps({'passed':True,'case':case,'requests':len(requests),'poll_delay_ms':requests[2]['time']-requests[1]['time'],'task_id':task,'completed':o['completed'],'credits_spent':0}))
+    finally:
+        subprocess.run(['docker','rm','-f',name],capture_output=True,timeout=30)
