@@ -889,7 +889,8 @@
       },
       "language": {
         "type": "string",
-        "label": "Target Language (ISO 639 code)"
+        "label": "Target Language (ISO 639 code)",
+        "required": true
       }
     },
     "eleven-voice-design-v3": {

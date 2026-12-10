@@ -643,8 +643,15 @@ export class PicsartAudio implements INodeType {
 				const params: Record<string, unknown> = {
 					...(this.getNodeParameter('advanced', i, {}) as Record<string, unknown>),
 				};
-				for (const [key, spec] of Object.entries(schema))
-					if (key === 'prompt' || spec.required) params[key] = this.getNodeParameter(key, i);
+				for (const [key, spec] of Object.entries(schema)) {
+					if (model === 'eleven-dubbing' && key === 'language') {
+						// Preserve the target saved in Advanced by earlier candidate workflows.
+						const language = this.getNodeParameter(key, i, params[key]);
+						if (typeof language !== 'string' || !language.trim())
+							throw new ApplicationError('Choose a target language before dubbing.');
+						params[key] = language.trim();
+					} else if (key === 'prompt' || spec.required) params[key] = this.getNodeParameter(key, i);
+				}
 				for (const [key, value] of Object.entries(params)) {
 					const spec = schema[key];
 					if (!spec) throw new ApplicationError('Unsupported parameter ' + key);

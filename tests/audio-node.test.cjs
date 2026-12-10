@@ -144,3 +144,17 @@ test('generation rejects result from another task',async()=>{
  const ctx=context([{operation:'generate_music',model:'lyria-3-pro',prompt:'Piano'}],[accepted,{...completed,response:{...completed.response,id:'other'}}],true);
  const [[out]]=await node.execute.call(ctx);assert.ok(out.json.error);assert.equal(out.json.task_id,'task-1');assert.equal(out.json.url,undefined);
 });
+
+for (const language of [undefined, '', '   ', false, 42, []]) test('dubbing rejects invalid target before submission: '+JSON.stringify(language),async()=>{
+ const ctx=context([{operation:'dub_audio',model:'eleven-dubbing',audioUrl:'https://example.com/audio.mp3',language}],[]);
+ await assert.rejects(node.execute.call(ctx),/Choose a target language/);assert.equal(ctx.calls.length,0);
+});
+for(const fields of [{language:' es '},{advanced:{language:' es '}},{language:'fr',advanced:{language:'es'}}]) test('dubbing preserves explicit or legacy target '+JSON.stringify(fields),async()=>{
+ const ctx=context([{operation:'dub_audio',model:'eleven-dubbing',audioUrl:'https://example.com/audio.mp3',...fields}],[accepted,completed]);
+ const out=await node.execute.call(ctx);assert.equal(ctx.calls.filter(c=>c.options.method==='POST').length,1);
+ assert.equal(ctx.calls[0].options.body.params.params.language,fields.language==='fr'?'fr':'es');assert.equal(out[0][0].json.completed,true);
+});
+test('dubbing target is a required primary field',()=>{
+ const field=node.description.properties.find(p=>p.name==='language'&&p.displayOptions?.show?.model?.includes('eleven-dubbing'));
+ assert.equal(field.required,true);
+});
