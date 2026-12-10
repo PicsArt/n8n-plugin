@@ -55,56 +55,56 @@ const properties: INodeProperties[] = [
 				name: 'Change a Voice',
 				value: 'change_voice',
 				description:
-					'Submit a voice change task with Picsart. Use the returned task ID to check progress and retrieve the audio.',
+					'Change the voice in source audio and return the completed media URL',
 				action: 'Change a voice',
 			},
 			{
 				name: 'Convert Text to Speech',
 				value: 'text_to_speech',
 				description:
-					'Convert text to speech with Picsart. Use the returned task ID to check progress and retrieve the audio.',
+					'Convert text into speech and return the completed audio URL',
 				action: 'Convert text to speech',
 			},
 			{
 				name: 'Design a Voice',
 				value: 'design_voice',
 				description:
-					'Create a voice from a description with Picsart. Use the returned task ID to check progress and retrieve the result.',
+					'Generate a voice from a description and return its completed media output',
 				action: 'Design a voice',
 			},
 			{
 				name: 'Dub Audio',
 				value: 'dub_audio',
 				description:
-					'Submit an audio dubbing task with Picsart. Use the returned task ID to check progress and retrieve the result.',
+					'Dub source audio with the selected Picsart model and return the completed media URL',
 				action: 'Dub audio',
 			},
 			{
 				name: 'Generate Audio From Video',
 				value: 'generate_audio_from_video',
 				description:
-					'Generate audio for a video with Picsart. Use the returned task ID to check progress and retrieve the result.',
+					'Generate audio for a source video and return the completed media URL',
 				action: 'Generate audio from video',
 			},
 			{
 				name: 'Generate Music',
 				value: 'generate_music',
 				description:
-					'Generate music from a prompt with Picsart. Use the returned task ID to check progress and retrieve the audio.',
+					'Generate music from a text prompt and return the completed audio URL',
 				action: 'Generate music',
 			},
 			{
 				name: 'Generate Sound Effects',
 				value: 'generate_sound_effects',
 				description:
-					'Generate sound effects from a text description with Picsart. Use the returned task ID to retrieve the audio.',
+					'Generate sound effects from a text description and return the completed audio URL',
 				action: 'Generate sound effects',
 			},
 			{
 				name: 'Generate Voiceover',
 				value: 'generate_voiceover',
 				description:
-					'Generate a voiceover from a script with Picsart. Use the returned task ID to check progress and retrieve the audio.',
+					'Generate a voiceover from a script and return the completed audio URL',
 				action: 'Generate voiceover',
 			},
 			{
@@ -118,7 +118,7 @@ const properties: INodeProperties[] = [
 				name: 'Isolate Audio',
 				value: 'isolate_audio',
 				description:
-					'Submit an audio isolation task with Picsart. Use the returned task ID to check progress and retrieve the result.',
+					'Isolate audio with the selected Picsart model and return the completed media URL',
 				action: 'Isolate audio',
 			},
 		],
