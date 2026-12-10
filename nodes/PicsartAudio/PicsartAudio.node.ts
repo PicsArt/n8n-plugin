@@ -541,6 +541,7 @@ export async function waitForAudioResult(context: IExecuteFunctions, id: string,
 		if (r.status === 'COMPLETED') {
 			const urls = resultUrls(r.result);
 			return {
+				api_response: envelope,
 				task_id: id,
 				status: r.status,
 				completed: true,
@@ -620,6 +621,7 @@ export class PicsartAudio implements INodeType {
 					const urls = completed ? resultUrls(r.result) : undefined;
 					outputs.push({
 						json: {
+							api_response: envelope,
 							task_id: id,
 							status: r.status,
 							completed,

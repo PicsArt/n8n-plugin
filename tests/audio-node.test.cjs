@@ -158,3 +158,18 @@ test('dubbing target is a required primary field',()=>{
  const field=node.description.properties.find(p=>p.name==='language'&&p.displayOptions?.show?.model?.includes('eleven-dubbing'));
  assert.equal(field.required,true);
 });
+
+for(const operation of ['get_audio_result','generate_music'])test('audio preserves complete provider body for '+operation,async()=>{
+ const body={...completed,trace:'trace-example',response:{...completed.response,usage:{credits:3},future_field:{value:42},url:'https://example.com/not-the-final-alias.wav'}};
+ const item=operation==='get_audio_result'?{operation,taskId:'task-1'}:{operation,model:'lyria-3-pro',prompt:'Piano'};
+ const ctx=context([item],operation==='get_audio_result'?[body]:[accepted,body]);
+ const out=(await node.execute.call(ctx))[0][0].json;
+ assert.deepEqual(out.api_response,body);assert.equal(out.url,'https://example.com/final.wav');assert.equal(out.completed,true);
+ assert.equal(out.api_response.response.usage.credits,3);assert.equal(out.api_response.response.future_field.value,42);
+ assert.equal(out.api_response.headers,undefined);assert.equal(out.api_response.request,undefined);
+});
+test('pending audio preserves raw body without advertising stale final aliases',async()=>{
+ const body={status:'success',response:{id:'task-1',status:'IN_PROGRESS',usage:{credits:3},result:{url:'https://example.com/stale.wav'},completed:true}};
+ const ctx=context([{operation:'get_audio_result',taskId:'task-1'}],[body]);const out=(await node.execute.call(ctx))[0][0].json;
+ assert.deepEqual(out.api_response,body);assert.equal(out.completed,false);assert.equal(out.url,undefined);assert.equal(out.result,undefined);
+});
