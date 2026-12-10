@@ -83,6 +83,7 @@ export async function executeConcat(
 					throw new Error('Completed video requires a valid HTTPS output URL');
 				returnData.push({
 					json: {
+						api_response: { ...result },
 						id: transactionId,
 						transaction_id: transactionId,
 						status: 'success',

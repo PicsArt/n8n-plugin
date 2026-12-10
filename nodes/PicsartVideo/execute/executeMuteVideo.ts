@@ -59,6 +59,7 @@ export async function executeMuteVideo(
 		);
 		transactionId = submitted.transaction_id ?? submitted.inference_id ?? submitted.id ?? submitted.job_id ?? null;
 		const response = submissionResult(submitted);
+		let result: VideoApiResult = response;
 
 		let resultVideoUrl: string | null = null;
 
@@ -78,7 +79,7 @@ export async function executeMuteVideo(
 
 		if (transactionId && !resultVideoUrl) {
 			let pollAttempts = 0;
-			let result: VideoApiResult = response as VideoApiResult;
+
 
 			while (pollAttempts < maxPollAttempts) {
 				await waitBeforeVideoPoll(pollAttempts);
@@ -147,6 +148,7 @@ export async function executeMuteVideo(
 				),
 			},
 			json: {
+				api_response: { ...result },
 				videoUrl: resultVideoUrl,
 				video_url: videoUrl,
 				mute,

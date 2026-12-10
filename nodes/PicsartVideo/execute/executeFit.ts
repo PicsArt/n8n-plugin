@@ -168,7 +168,7 @@ export async function executeFit(
 							'video/mp4',
 						),
 					},
-					json: { videoUrl: resultUrl, video_url: videoUrl, fit: body },
+					json: { api_response: { ...response }, videoUrl: resultUrl, video_url: videoUrl, fit: body },
 				});
 				return;
 			}
@@ -219,6 +219,7 @@ export async function executeFit(
 						),
 					},
 					json: {
+						api_response: { ...result },
 						videoUrl: url,
 						video_url: videoUrl,
 						transactionId,

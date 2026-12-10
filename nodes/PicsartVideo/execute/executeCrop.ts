@@ -113,7 +113,7 @@ export async function executeCrop(
 							videoOutputMetadata('cropped-video', format).mimeType,
 						),
 					},
-					json: {
+					json: { api_response: { ...response },
 						videoUrl: resultUrl,
 						video_url: videoUrl,
 						width,
@@ -172,6 +172,7 @@ export async function executeCrop(
 						),
 					},
 					json: {
+						api_response: { ...result },
 						videoUrl: url,
 						video_url: videoUrl,
 						transactionId,

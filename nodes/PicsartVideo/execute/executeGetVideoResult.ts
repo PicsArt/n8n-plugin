@@ -47,7 +47,7 @@ export async function executeGetVideoResult(context: IExecuteFunctions, itemInde
     throw new NodeOperationError(context.getNode(), 'Video result must be an HTTPS URL without credentials', { itemIndex });
    }
   }
-  output.push({json: {id, transaction_id: id, status: completed ? 'success' : status!, completed, ...(completed ? {video_url} : {})}, pairedItem: {item: itemIndex}});
+  output.push({json: {api_response: { ...result }, id, transaction_id: id, status: completed ? 'success' : status!, completed, ...(completed ? {video_url} : {})}, pairedItem: {item: itemIndex}});
  } catch (error) {
   handleApiError(context, error, itemIndex, id);
  }

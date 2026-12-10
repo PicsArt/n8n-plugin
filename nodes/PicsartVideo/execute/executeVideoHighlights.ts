@@ -145,7 +145,7 @@ export async function executeVideoHighlights(
 							videoOutputMetadata('highlights-video', format).mimeType,
 						),
 					},
-					json: {
+					json: { api_response: { ...response },
 						videoUrl: resultUrl,
 						video_url: videoUrl,
 						trim_segments,
@@ -201,6 +201,7 @@ export async function executeVideoHighlights(
 						),
 					},
 					json: {
+						api_response: { ...result },
 						videoUrl: resultVideoUrl,
 						video_url: videoUrl,
 						transactionId,

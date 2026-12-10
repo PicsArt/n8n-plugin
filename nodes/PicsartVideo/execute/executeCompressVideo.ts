@@ -112,7 +112,7 @@ export async function executeCompressVideo(
 							videoOutputMetadata('edited-video', format).mimeType,
 						),
 					},
-					json: { videoUrl: resultUrl, video_url: videoUrl, max_size_mb, export: exportParams },
+					json: { api_response: { ...response }, videoUrl: resultUrl, video_url: videoUrl, max_size_mb, export: exportParams },
 				});
 				return;
 			}
@@ -163,6 +163,7 @@ export async function executeCompressVideo(
 						),
 					},
 					json: {
+						api_response: { ...result },
 						videoUrl: resultVideoUrl,
 						video_url: videoUrl,
 						max_size_mb,

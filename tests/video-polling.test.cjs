@@ -228,3 +228,10 @@ for(const [name,execute] of videoExecutors){
   assert.equal(downloads,0);assert.equal(c.calls.length,1);
  });
 }
+
+for(const [name,execute] of videoExecutors)for(const mode of ['sync','async'])test(name+' preserves provider fields for '+mode+' output',async()=>{
+ const result={status:'success',data:{url:'https://example.com/result.mp4'},usage:{credits:2},future_field:{kept:true},videoUrl:'provider-collision'};
+ const c=context(mode==='sync'?[result]:[{transaction_id:'saved-job'},result]),out=[];
+ await execute(c,0,out);assert.deepEqual(out[0].json.api_response,result);assert.equal(out[0].json.videoUrl,'https://example.com/result.mp4');
+ assert.equal(c.calls.filter(x=>x.options.method==='POST').length,1);assert.ok(out[0].binary.data);
+});

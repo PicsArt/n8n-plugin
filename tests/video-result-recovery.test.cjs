@@ -26,3 +26,9 @@ for(const envelope of ['data','result','top'])test('rejects non-string completed
   assert.equal(out.length,0);assert.equal(c.calls.length,1);assert.equal(c.calls[0].options.method,'GET');
  }
 });
+
+for(const status of ['processing','completed'])test('recovery preserves full body without alias collision '+status,async()=>{
+ const body={status,data:{url:'https://example.com/final.mp4'},usage:{credits:2},future:{kept:true},completed:true};const c=ctx(body),out=[];
+ await executeGetVideoResult(c,0,out);assert.deepEqual(out[0].json.api_response,body);assert.equal(out[0].json.completed,status==='completed');
+ assert.equal(out[0].json.video_url,status==='completed'?'https://example.com/final.mp4':undefined);
+});

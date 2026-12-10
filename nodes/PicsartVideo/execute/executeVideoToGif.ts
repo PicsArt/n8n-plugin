@@ -78,7 +78,7 @@ export async function executeVideoToGif(
 							'image/gif',
 						),
 					},
-					json: { videoUrl: resultUrl, video_url: videoUrl, format: 'GIF'},
+					json: { api_response: { ...response }, videoUrl: resultUrl, video_url: videoUrl, format: 'GIF'},
 				});
 				return;
 			}
@@ -129,6 +129,7 @@ export async function executeVideoToGif(
 						),
 					},
 					json: {
+						api_response: { ...result },
 						videoUrl: resultUrl,
 						video_url: videoUrl,
 						transactionId,

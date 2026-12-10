@@ -72,7 +72,7 @@ export async function executeCtvEncode(
 							'video/mp4',
 						),
 					},
-					json: { videoUrl: resultUrl, video_url: videoUrl },
+					json: { api_response: { ...response }, videoUrl: resultUrl, video_url: videoUrl },
 				});
 				return;
 			}
@@ -123,6 +123,7 @@ export async function executeCtvEncode(
 						),
 					},
 					json: {
+						api_response: { ...result },
 						videoUrl: url,
 						video_url: videoUrl,
 						transactionId,
