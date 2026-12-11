@@ -4,7 +4,7 @@ import argparse, hashlib, json, pathlib, subprocess, tempfile, uuid
 parser=argparse.ArgumentParser()
 parser.add_argument('--media',choices=['audio','video'],default='audio',help='Packaged node family to execute')
 parser.add_argument('--poll-checks',type=int,default=300,help='Video polling limit; audio retains its production limit of300')
-parser.add_argument('--case',choices=['completed','mismatched','failed','missing-media','service-unavailable','pending-expiry','submission-unavailable','transport-recovery','invalid-integer'],default='completed')
+parser.add_argument('--case',choices=['completed','mismatched','failed','missing-media','service-unavailable','pending-expiry','submission-unavailable','transport-recovery','invalid-integer','oauth-refresh'],default='completed')
 parser.add_argument('--stop-on-error',action='store_true',help='Assert native execution fails while preserving the accepted task')
 parser.add_argument('--archive',type=pathlib.Path,required=True,help='Candidate npm tarball to test')
 parser.add_argument('--image',default='picsart-n8n-oauth-security-review:latest',help='Existing local image with n8n on PATH; no image installation performed')
@@ -48,13 +48,18 @@ fs.writeFileSync('/tmp/requests.jsonl','');
 const server=http.createServer((req,res)=>{
  let body='';req.on('data',chunk=>body+=chunk);req.on('end',()=>{
   const path='/workflows/v1/models/';
-  const log={method:req.method,path:req.url,time:Date.now(),oauth:req.headers.authorization==='Bearer synthetic-invalid-not-a-secret',platform:req.headers.platform,touchpoint:req.headers['x-touchpoint']};
+  const log={method:req.method,path:req.url,time:Date.now(),oauth:['Bearer synthetic-invalid-not-a-secret','Bearer synthetic-refreshed-token'].includes(req.headers.authorization),refreshed:req.headers.authorization==='Bearer synthetic-refreshed-token',platform:req.headers.platform,touchpoint:req.headers['x-touchpoint']};
   let output;
-  if(req.method==='POST'&&req.url===path+'submit'){
+  if(req.method==='POST'&&req.url==='/api/oauth2/token'&&testCase==='oauth-refresh'){
+   const form=new URLSearchParams(body);log.refreshGrant=form.get('grant_type')==='refresh_token';log.correctRefreshToken=form.get('refresh_token')==='synthetic-refresh-token';
+   output={access_token:'synthetic-refreshed-token',refresh_token:'synthetic-rotated-refresh-token',token_type:'Bearer',expires_in:3600};
+  }else if(req.method==='POST'&&req.url===path+'submit'){
    log.body=JSON.parse(body);output={status:'success',response:{id:task,status:'ACCEPTED'}};
    if(testCase==='submission-unavailable'){res.statusCode=503;output={error:'Synthetic ambiguous submission'};}
   }else if(req.method==='GET'&&req.url===path+task+'/result'){
    gets++;output=gets===1?{status:'success',response:{id:task,status:'IN_PROGRESS'}}:fixture;
+   if(gets===2&&testCase==='oauth-refresh'){res.statusCode=401;output={error:'invalid_token',message:'Synthetic expired access token'};}
+   if(gets>=3&&testCase==='oauth-refresh'&&!log.refreshed){res.statusCode=401;output={error:'invalid_token'};}
    if(gets===2&&testCase==='service-unavailable'){res.statusCode=503;output={error:'Synthetic result service unavailable'};}
   }else{res.statusCode=500;output={error:'Unexpected fixture request'};}
   fs.appendFileSync('/tmp/requests.jsonl',JSON.stringify(log)+'\n');
@@ -64,7 +69,7 @@ const server=http.createServer((req,res)=>{
 });
 server.listen(18443,'127.0.0.1');server.unref();
 https.request=function(options,callback){
- if(typeof options!=='object'||!['api.picsart.com'].includes(options.hostname||options.host))throw new Error('Fixture transport refuses unexpected destination');
+ if(typeof options!=='object'||!['api.picsart.com','auth.picsart.com'].includes(options.hostname||options.host))throw new Error('Fixture transport refuses unexpected destination');
  const local={...options,protocol:'http:',hostname:'127.0.0.1',host:'127.0.0.1',port:18443,agent:false};delete local.href;
  return http.request(local,callback);
 };
@@ -83,7 +88,7 @@ with tempfile.TemporaryDirectory(prefix='picsart-audio-completion-') as temp:
     (t/'task.txt').write_text(task)
     (t/'case.txt').write_text(case)
     (t/'preload.cjs').write_text(preload)
-    (t/'credentials.json').write_text(json.dumps([{'id':'SyntheticOnly','name':'Synthetic only','type':'picsartOAuth2Api','data':{'oauthTokenData':{'access_token':'synthetic-invalid-not-a-secret','token_type':'Bearer'}}}]))
+    (t/'credentials.json').write_text(json.dumps([{'id':'SyntheticOnly','name':'Synthetic only','type':'picsartOAuth2Api','data':{'accessTokenUrl':'https://auth.picsart.com/api/oauth2/token','clientId':'synthetic-client','grantType':'pkce','authentication':'header','oauthTokenData':{'access_token':'synthetic-invalid-not-a-secret','refresh_token':'synthetic-refresh-token','token_type':'Bearer'}}}]))
     try:
         run('run','--pull','never','-d','--name',name,'--network','none','--tmpfs','/home/node/.n8n:uid=1000,gid=1000,mode=0700','--mount',f'type=bind,src={archive},dst=/tmp/candidate.tgz,readonly','-e','NODE_PATH=/usr/local/lib/node_modules/n8n/node_modules','-e','N8N_DIAGNOSTICS_ENABLED=false','-e','N8N_VERSION_NOTIFICATIONS_ENABLED=false','--entrypoint','/bin/sh',image,'-c','sleep 900' if case=='pending-expiry' else 'sleep 300')
         package='/home/node/.n8n/nodes/node_modules/@picsart/n8n-nodes-picsart-creative-apis'
@@ -145,8 +150,8 @@ with tempfile.TemporaryDirectory(prefix='picsart-audio-completion-') as temp:
             item=result['data']['resultData']['runData']['Music'][0]['data']['main'][0][0]
             o=item['json']
             assert o['task_id']==task
-            if case in ['completed','transport-recovery']:
-                assert o['completed'] is True
+            if case in ['completed','transport-recovery','oauth-refresh']:
+                assert o['completed'] is True,o
                 assert o['api_response']==fixture and o['result']==fixture['response']['result']
                 assert o['url']==live['url'] and o['urls']==live['urls']
             else:
@@ -161,7 +166,20 @@ with tempfile.TemporaryDirectory(prefix='picsart-audio-completion-') as temp:
         requests=[json.loads(line) for line in run('exec',name,'cat','/tmp/requests.jsonl').splitlines()]
         expected_gets=(args.poll_checks if is_video else 300) if case=='pending-expiry' else 2
         if case in ['submission-unavailable','invalid-integer']: expected_gets=0
-        if case=='transport-recovery': expected_gets=3
+        if case in ['transport-recovery','oauth-refresh']: expected_gets=3
+        refresh_requests=[r for r in requests if r['path']=='/api/oauth2/token']
+        if case=='oauth-refresh':
+            assert len(refresh_requests)==1 and refresh_requests[0]['refreshGrant'] and refresh_requests[0]['correctRefreshToken'],requests
+            assert requests[-1]['refreshed'] is True,requests
+            # Only this disposable fixture's synthetic credential is exported.
+            run('exec',name,'n8n','export:credentials','--id=SyntheticOnly','--decrypted','--output=/tmp/synthetic-refreshed.json')
+            refreshed=json.loads(run('exec',name,'cat','/tmp/synthetic-refreshed.json'))[0]['data']['oauthTokenData']
+            assert refreshed['access_token']=='synthetic-refreshed-token'
+            assert refreshed['refresh_token']=='synthetic-rotated-refresh-token'
+            assert float(refreshed['n8n_expires_at'])>requests[-1]['time']
+        else: assert not refresh_requests,requests
+        all_requests=requests
+        requests=[r for r in requests if r['path']!='/api/oauth2/token']
         assert [r['method'] for r in requests]==([] if case=='invalid-integer' else ['POST']+['GET']*expected_gets),requests
         if case=='pending-expiry':
             assert requests[-1]['time']-requests[1]['time']>=(expected_gets-1)*2000
@@ -178,12 +196,13 @@ with tempfile.TemporaryDirectory(prefix='picsart-audio-completion-') as temp:
             assert json.loads(drive['attributes']['aiSDKPayload'])==command['params']
         elif case!='invalid-integer':
             assert requests[0]['body']=={'params':{'model':'elevenlabs-music-v2','params':{'duration':10,'isInstrumental':True,'prompt':'Isolated completion fixture'}}}
-        evidence={'package_sha256':hashlib.sha256(archive.read_bytes()).hexdigest(),'image_id':run('image','inspect',image,'--format','{{.Id}}').strip(),'n8n_version':run('exec',name,'n8n','--version').strip(),'network':'none','active':False,'credentials':'synthetic only','requests':requests,'output':o,'pairedItem':item.get('pairedItem'),'stop_on_error':args.stop_on_error,'execution_exit_code':execution.returncode,'credits_spent':0,'scope':'Native packaged-node import/execution with intercepted loopback HTTP and synthetic fixture; not live OAuth or provider execution'}
+        evidence={'package_sha256':hashlib.sha256(archive.read_bytes()).hexdigest(),'image_id':run('image','inspect',image,'--format','{{.Id}}').strip(),'n8n_version':run('exec',name,'n8n','--version').strip(),'network':'none','active':False,'credentials':'synthetic only','requests':all_requests,'output':o,'pairedItem':item.get('pairedItem'),'stop_on_error':args.stop_on_error,'execution_exit_code':execution.returncode,'credits_spent':0,'scope':'Native packaged-node import/execution with intercepted loopback HTTP and synthetic fixture; not live OAuth or provider execution'}
+        if case=='oauth-refresh': evidence['rotated_tokens_persisted']=True
         evidence['case']=case
         evidence['media']=args.media
         evidence['poll_checks']=args.poll_checks if is_video else 300
         args.output.parent.mkdir(parents=True,exist_ok=True)
         args.output.write_text(json.dumps(evidence,indent=2)+'\n')
-        print(json.dumps({'passed':True,'case':case,'requests':len(requests),'poll_delay_ms':requests[2]['time']-requests[1]['time'] if expected_gets else None,'task_id':o.get('task_id'),'completed':o.get('completed'),'credits_spent':0}))
+        print(json.dumps({'passed':True,'case':case,'requests':len(all_requests),'poll_delay_ms':requests[2]['time']-requests[1]['time'] if expected_gets else None,'task_id':o.get('task_id'),'completed':o.get('completed'),'credits_spent':0}))
     finally:
         subprocess.run(['docker','rm','-f',name],capture_output=True,timeout=30)

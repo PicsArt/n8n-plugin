@@ -62,3 +62,13 @@ input before any HTTP request, retain item attribution, and never report an
 unknown submission or invent a task ID. The request log is initialized before
 execution, so an empty log is checked explicitly rather than inferred from an
 absent output. This fixture validates native input handling, not live generation.
+
+The `oauth-refresh` case returns401 on the second model-result GET, then serves
+a synthetic refresh-token response from the configured token endpoint. Run for
+both audio and video. The production OAuth helper must perform exactly one
+refresh, retry retrieval with the new bearer token, and complete the original
+job without another generation POST. The disposable fixture's synthetic
+credential is exported only inside that container to assert that both rotated
+tokens and expiry were persisted; no real credentials are accessed or exported.
+The evidence records the request sequence and persistence boolean. This tests
+native refresh plumbing, not Picsart's live issuer, consent or client registration.
