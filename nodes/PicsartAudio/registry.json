@@ -27,7 +27,8 @@
         "async-flash-v1",
         "seed-tts-3.0",
         "qwen-audio-3.1-tts-next",
-        "qwen-audio-3.1-tts-flash"
+        "qwen-audio-3.1-tts-flash",
+        "seed-audio-1.5"
       ]
     },
     "text_to_speech": {
@@ -46,7 +47,8 @@
         "async-flash-v1",
         "seed-tts-3.0",
         "qwen-audio-3.1-tts-next",
-        "qwen-audio-3.1-tts-flash"
+        "qwen-audio-3.1-tts-flash",
+        "seed-audio-1.5"
       ]
     },
     "generate_sound_effects": {
@@ -62,7 +64,8 @@
       "models": [
         "kling-v2a",
         "eleven-video-to-music",
-        "mirelo-sfx-2.0-video-to-audio"
+        "mirelo-sfx-2.0-video-to-audio",
+        "seed-audio-1.5"
       ]
     },
     "change_voice": {
@@ -75,13 +78,15 @@
     "isolate_audio": {
       "label": "Isolate audio",
       "models": [
-        "eleven-audio-isolation"
+        "eleven-audio-isolation",
+        "seed-audio-1.5"
       ]
     },
     "dub_audio": {
       "label": "Dub audio",
       "models": [
-        "eleven-dubbing"
+        "eleven-dubbing",
+        "seed-audio-1.5"
       ]
     },
     "design_voice": {

@@ -8,6 +8,37 @@ function context(items,responses,keepGoing=false){
 }
 const completed={status:'success',response:{id:'task-1',status:'COMPLETED',result:{url:'https://example.com/final.wav'}}};
 const accepted={status:'success',response:{id:'task-1',status:'SUBMITTED'}};
+const seed15Cases={
+ generate_voiceover:{mode:'text-to-audio',input:{prompt:'Hello'}},
+ text_to_speech:{mode:'text-to-audio',input:{prompt:'Hello'}},
+ generate_audio_from_video:{mode:'video-dubbing',input:{prompt:'Hello',videoUrl:'https://example.com/video.mp4'}},
+ dub_audio:{mode:'video-translation',input:{videoUrl:'https://example.com/video.mp4'}},
+ isolate_audio:{mode:'stem-separation',input:{prompt:'Separate speech',audioUrl:'https://example.com/audio.wav'}},
+};
+for(const [operation,{mode,input}] of Object.entries(seed15Cases)){
+ test('Seed Audio 1.5 '+operation+' selects correct mode and returns every final file',async()=>{
+  const items=[{url:'https://example.com/audio.wav',kind:'audio',type:'speaker',description:'Speech'},{url:'https://example.com/subtitles.srt',kind:'subtitles',format:'srt'}];
+  const ctx=context([{operation,model:'seed-audio-1.5',...input}],[accepted,{status:'success',response:{id:'task-1',status:'COMPLETED',result:{items}}}]);
+  const out=await node.execute.call(ctx);
+  assert.equal(ctx.calls.length,2);assert.deepEqual(ctx.calls[0].options.body,{params:{model:'seed-audio-1.5',params:{mode,...input}}});
+  assert.equal(out[0][0].json.completed,true);assert.equal(out[0][0].json.url,items[0].url);assert.deepEqual(out[0][0].json.items,items);
+ });
+ test('Seed Audio 1.5 '+operation+' rejects a mode from a different operation',async()=>{
+  const ctx=context([{operation,model:'seed-audio-1.5',...input,advanced:{mode:mode==='text-to-audio'?'video-translation':'text-to-audio'}}],[]);
+  await assert.rejects(node.execute.call(ctx));assert.equal(ctx.calls.length,0);
+ });
+ for(const required of Object.keys(input))test('Seed Audio 1.5 '+operation+' requires '+required,async()=>{
+  const ctx=context([{operation,model:'seed-audio-1.5',...input,[required]:''}],[]);await assert.rejects(node.execute.call(ctx));assert.equal(ctx.calls.length,0);
+ });
+}
+test('Seed Audio 1.5 translation resolves native fields without prompt and preserves false',async()=>{
+ const {NodeHelpers}=require('n8n-workflow');
+ const parameters={operation:'dub_audio',model:'seed-audio-1.5',videoUrl:'https://example.com/video.mp4',advanced:{includeVideoAndSubtitles:false,targetLanguage:'pt-BR'}};
+ const resolved=NodeHelpers.getNodeParameters(node.description.properties,parameters,true,false,{name:'Audio',type:'picsartAudio',typeVersion:1,parameters});
+ assert.ok(!Object.hasOwn(resolved,'prompt'));assert.equal(resolved.videoUrl,parameters.videoUrl);
+ const ctx=context([parameters],[accepted,completed]);await node.execute.call(ctx);
+ assert.equal(ctx.calls[0].options.body.params.params.includeVideoAndSubtitles,false);assert.equal(ctx.calls[0].options.body.params.params.targetLanguage,'pt-BR');
+});
 for(const operation of ['generate_voiceover','text_to_speech'])for(const model of ['seed-audio-1.0','seed-audio-1.0-multilingual'])test(operation+' preserves one reference kind and rejects mixed inputs for '+model,async()=>{
  const audioUrls=['https://example.com/1.wav','https://example.com/2.wav'],imageUrls=['https://example.com/ref.png'];
  const invalid=context([{operation,model,prompt:'Hello',advanced:{audioUrls:audioUrls.join('\n'),imageUrls:imageUrls[0]}}],[]);

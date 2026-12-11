@@ -10,6 +10,7 @@ import type {
 } from 'n8n-workflow';
 import { ApplicationError, NodeOperationError } from 'n8n-workflow';
 import registry from './registry.json';
+import seedAudio15 from './seedAudio15.json';
 import { speechCatalogs, speechVoices } from './speechVoices';
 import { waitBeforeGenerationPoll } from '../PicsartGeneration/execute/pollDelay';
 
@@ -24,6 +25,7 @@ type Field = {
 	maxLength?: number;
 };
 const schemas = registry.schemas as Record<string, Record<string, Field>>;
+const seedModes = seedAudio15 as Record<string, { mode: string; schema: Record<string, Field> }>;
 const groups = registry.groups as Record<string, { label: string; models: string[] }>;
 const baseUrl = 'https://api.picsart.com/workflows/v1/models';
 function field(key: string, spec: Field, model?: string): INodeProperties {
@@ -519,10 +521,28 @@ properties.push(
 		},
 	},
 );
-for (const [model, schema] of Object.entries(schemas)) {
-	const operations = Object.keys(groups).filter((k) => groups[k].models.includes(model));
+for (const [operation] of Object.entries(seedModes)) {
+	const selector = properties.find(
+		(p) => p.name === 'model' && p.displayOptions?.show?.operation?.includes(operation),
+	);
+	if (selector?.options) selector.options.push({ name: 'Seed Audio 1.5', value: 'seed-audio-1.5' });
+}
+const formSchemas = [
+	...Object.entries(schemas).map(([model, schema]) => ({
+		model,
+		schema,
+		operations: Object.keys(groups).filter((k) => groups[k].models.includes(model)),
+	})),
+	...Object.entries(seedModes).map(([operation, value]) => ({
+		model: 'seed-audio-1.5',
+		schema: value.schema,
+		operations: [operation],
+	})),
+];
+for (const { model, schema, operations } of formSchemas) {
 	const advanced: INodeProperties[] = [];
 	for (const [key, spec] of Object.entries(schema)) {
+		if (model === 'seed-audio-1.5' && key === 'mode') continue;
 		const f = field(key, spec, model);
 		if (key === 'prompt' || spec.required) {
 			f.required = true;
@@ -693,10 +713,12 @@ export class PicsartAudio implements INodeType {
 				const model = this.getNodeParameter('model', i) as string;
 				if (!groups[operation]?.models.includes(model))
 					throw new ApplicationError('Choose a model supported by this audio operation.');
-				const schema = schemas[model];
+				const seedMode = model === 'seed-audio-1.5' ? seedModes[operation] : undefined;
+				const schema = seedMode?.schema ?? schemas[model];
 				const params: Record<string, unknown> = {
 					...(this.getNodeParameter('advanced', i, {}) as Record<string, unknown>),
 				};
+				if (seedMode && params.mode === undefined) params.mode = seedMode.mode;
 				for (const [key, spec] of Object.entries(schema)) {
 					if (model === 'eleven-dubbing' && key === 'language') {
 						// Preserve the target saved in Advanced by earlier candidate workflows.
