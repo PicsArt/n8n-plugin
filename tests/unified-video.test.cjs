@@ -90,3 +90,13 @@ test('native workflow validation scopes required sources to the selected model o
  const n={id:'missing',name:'Missing',type:'test',typeVersion:2,position:[0,0],parameters:{resource:'video',operation:'modelVideo',authentication:'oAuth2',videoModel:'bytedance-video-enhance'}};
  a.ok(NodeHelpers.getNodeParametersIssues(node.description.properties,n,node.description));
 });
+for (const keepGoing of [false,true]) test('ambiguous submission keeps provider error but removes automatic retry advice '+keepGoing,async()=>{
+ const error=new Error('Gateway timeout - try again later or consider setting this node to retry automatically (in the node settings)');
+ const c=context({authentication:'oAuth2',videoModel:'seedance-2.5'},[error],keepGoing);const out=[];
+ if(keepGoing){await executeModelVideo(c,0,out);a.equal(out[0].json.submission_status,'unknown');a.equal(out[0].json.task_id,undefined);a.match(out[0].json.recovery,/may have accepted/);a.match(out[0].json.error,/Gateway timeout/);a.doesNotMatch(out[0].json.error,/consider setting/);}
+ else await a.rejects(executeModelVideo(c,0,out),e=>{a.match(e.message,/Gateway timeout/);a.doesNotMatch(e.message,/consider setting/);a.match(e.description,/Submission status is unknown/);return true;});
+ a.equal(c.calls.length,1);a.equal(c.calls[0].options.method,'POST');
+});
+test('input rejection is not reported as an ambiguous submitted job',async()=>{
+ const c=context({authentication:'oAuth2',videoModel:'seedance-2.5',videoModelPolls:0},[],true);const out=[];await executeModelVideo(c,0,out);a.equal(c.calls.length,0);a.equal(out[0].json.submission_status,undefined);a.equal(out[0].json.recovery,undefined);
+});

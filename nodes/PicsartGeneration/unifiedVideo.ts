@@ -255,6 +255,7 @@ export async function executeModelVideo(
 	recover = false,
 ): Promise<void> {
 	let id: string | undefined;
+	let submissionAttempted = false;
 	try {
 		if (context.getNodeParameter('authentication', itemIndex, 'apiKey') !== 'oAuth2')
 			throw new ApplicationError('Select OAuth2 authentication for unified video models.');
@@ -285,6 +286,7 @@ export async function executeModelVideo(
 						attributes: { model, aiSDKPayload: JSON.stringify(params) },
 					},
 				};
+			submissionAttempted = true;
 			const data = await context.helpers.httpRequestWithAuthentication.call(
 				context,
 				'picsartOAuth2Api',
@@ -315,17 +317,22 @@ export async function executeModelVideo(
 	} catch (error) {
 		const recovery = id
 			? `Saved task ID: ${id}. Retrieve this task again; do not automatically resubmit generation.`
-			: '';
-		if (id && error instanceof Error)
+			: submissionAttempted
+				? 'Submission status is unknown. The provider may have accepted the request. Check the original execution and provider task history before submitting again; do not automatically retry generation.'
+				: '';
+		if ((id || submissionAttempted) && error instanceof Error)
 			error.message = error.message.replace(
 				' - try again later or consider setting this node to retry automatically (in the node settings)',
-				' - retrieve the saved task after resolving the error; do not resubmit generation',
+				id
+					? ' - retrieve the saved task after resolving the error; do not resubmit generation'
+					: ' - check whether the original submission was accepted; do not automatically retry generation',
 			);
 		if (context.continueOnFail())
 			outputs.push({
 				json: {
 					error: error instanceof Error ? error.message : 'Video operation failed',
 					...(id ? { task_id: id, completed: false, recovery } : {}),
+					...(!id && submissionAttempted ? { submission_status: 'unknown', recovery } : {}),
 				},
 				pairedItem: { item: itemIndex },
 			});
