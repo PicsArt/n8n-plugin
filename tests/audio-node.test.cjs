@@ -260,3 +260,13 @@ for(const operation of ['generate_voiceover','text_to_speech'])for(const model o
   await node.execute.call(valid);assert.equal(valid.calls[0].options.body.params.params.prompt,prompt);
  }
 });
+for(const keepGoing of [false,true]) test('ambiguous audio submission retains provider context without retry advice '+keepGoing,async()=>{
+ const ctx=context([{operation:'generate_sound_effects',model:'elevenlabs-sfx',prompt:'Mug on table',advanced:{duration:2}}],[],keepGoing);
+ ctx.helpers.httpRequestWithAuthentication=async(credential,options)=>{ctx.calls.push({credential,options});throw Object.assign(new Error('Gateway timeout - try again later or consider setting this node to retry automatically (in the node settings)'),{description:'Upstream did not acknowledge submission'});};
+ if(keepGoing){const [[out]]=await node.execute.call(ctx);assert.equal(out.json.submission_status,'unknown');assert.equal(out.json.task_id,undefined);assert.match(out.json.recovery,/may have accepted/);assert.match(out.json.error,/Gateway timeout/);assert.doesNotMatch(out.json.error,/consider setting/);}
+ else await assert.rejects(node.execute.call(ctx),e=>{assert.match(e.message,/Gateway timeout/);assert.doesNotMatch(e.message,/consider setting/);assert.match(e.description,/Submission status is unknown/);assert.match(e.description,/Upstream did not acknowledge/);return true;});
+ assert.deepEqual(ctx.calls.map(c=>c.options.method),['POST']);
+});
+test('audio validation failures do not claim a submission occurred',async()=>{
+ const ctx=context([{operation:'generate_sound_effects',model:'elevenlabs-sfx',prompt:' '}],[],true);const [[out]]=await node.execute.call(ctx);assert.equal(ctx.calls.length,0);assert.equal(out.json.submission_status,undefined);assert.equal(out.json.recovery,undefined);
+});

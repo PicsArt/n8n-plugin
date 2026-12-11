@@ -657,6 +657,7 @@ export class PicsartAudio implements INodeType {
 		const outputs: INodeExecutionData[] = [];
 		for (let i = 0; i < this.getInputData().length; i++) {
 			let savedTaskId: string | undefined;
+			let submissionAttempted = false;
 			try {
 				const operation = this.getNodeParameter('operation', i) as string;
 				if (operation === 'get_audio_result') {
@@ -779,6 +780,7 @@ export class PicsartAudio implements INodeType {
 					params.imageUrls.length > 0
 				)
 					throw new ApplicationError('Choose audio references or an image reference, not both.');
+				submissionAttempted = true;
 				const data = await this.helpers.httpRequestWithAuthentication.call(
 					this,
 					'picsartOAuth2Api',
@@ -815,18 +817,27 @@ export class PicsartAudio implements INodeType {
 					pairedItem: { item: i },
 				});
 			} catch (error) {
+				const ambiguousRecovery =
+					!savedTaskId && submissionAttempted
+						? 'Submission status is unknown. The provider may have accepted the request. Check the original execution and provider task history before submitting again; do not automatically retry generation.'
+						: '';
 				// n8n's generic retry hint would repeat a paid submission after acceptance.
 				// Preserve the provider error and metadata, replacing only that framework hint.
-				if (savedTaskId && error instanceof Error) {
+				if ((savedTaskId || submissionAttempted) && error instanceof Error) {
 					error.message = error.message.replace(
 						' - try again later or consider setting this node to retry automatically (in the node settings)',
-						' - retrieve the saved task after resolving the error; do not resubmit generation',
+						savedTaskId
+							? ' - retrieve the saved task after resolving the error; do not resubmit generation'
+							: ' - check whether the original submission was accepted; do not automatically retry generation',
 					);
 				}
 				if (this.continueOnFail())
 					outputs.push({
 						json: {
 							error: error instanceof Error ? error.message : 'Audio operation failed',
+							...(ambiguousRecovery
+								? { submission_status: 'unknown', recovery: ambiguousRecovery }
+								: {}),
 							...(savedTaskId
 								? {
 										task_id: savedTaskId,
@@ -848,6 +859,9 @@ export class PicsartAudio implements INodeType {
 							: '';
 					throw new NodeOperationError(this.getNode(), error as Error, {
 						itemIndex: i,
+						...(ambiguousRecovery
+							? { description: [providerDescription, ambiguousRecovery].filter(Boolean).join(' ') }
+							: {}),
 						...(savedTaskId
 							? {
 									description: [
