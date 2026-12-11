@@ -1,3 +1,4 @@
+import { unifiedVideoProperties, executeModelVideo } from './unifiedVideo';
 import { picsartCredentials, picsartAuthenticationProperty } from '../authentication';
 import type {
 	IExecuteFunctions,
@@ -75,6 +76,8 @@ const generationOperation: INodeProperties = {
 					description:
 						'Generate one video per request from a source image and prompt. Output duration, resolution, and audio depend on the selected model.',
 				},
+ {name:'Generate Video With Model',value:'modelVideo',action:'Generate video with a model',description:'Generate a video with a supported Picsart model and return the completed media URL'},
+ {name:'Retrieve Model Video',value:'modelVideoResult',action:'Retrieve a model video',description:'Retrieve a saved video generation task and return its completed media URLs'},
 			],
 				default: 'text2Image',
 			};
@@ -82,7 +85,7 @@ const generationOperation: INodeProperties = {
 const mediaOperations: Record<string, string[]> = {
  image: ['Edit Image with Prompt', 'text2Image', 'text2Sticker'],
  audio: ['Generate Music/Sound from Prompt', 'Generate Speech from Prompt'],
- video: ['Generate Video from Prompt', 'Generate Video from Prompt and Image'],
+ video: ['Generate Video from Prompt', 'Generate Video from Prompt and Image', 'modelVideo', 'modelVideoResult'],
 };
 const groupedOperations: INodeProperties[] = Object.entries(mediaOperations).map(([resource, values]) => ({
  ...generationOperation,
@@ -134,6 +137,7 @@ export class PicsartGeneration implements INodeType {
 		...image2VideoProperties,
 		// Text2Video Operation Parameters
 		...text2VideoProperties,
+        ...unifiedVideoProperties,
 		// Text2Speech Operation Parameters
 		...text2SpeechProperties,
 		// Text2Sound Operation Parameters
@@ -151,7 +155,9 @@ export class PicsartGeneration implements INodeType {
 			try {
 				// Get operation
 				const operation: string = this.getNodeParameter('operation', itemIndex) as string;
-				if (operation === 'Edit Image with Prompt') {
+				if (operation === 'modelVideo' || operation === 'modelVideoResult') {
+                    await executeModelVideo(this, itemIndex, returnData, operation === 'modelVideoResult');
+                } else if (operation === 'Edit Image with Prompt') {
 					await executePaintingEdit(this, itemIndex, returnData);
 				} else if (operation === 'text2Image' || operation === 'Generate Images from Prompt') {
 					await executeText2Image(this, itemIndex, returnData);

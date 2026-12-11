@@ -13,7 +13,7 @@ for(const [resource,operations] of Object.entries(groups)){
  });
  test('v2 '+resource+' shows only its operations and preserves inputs',()=>{
   for(const operation of operations){
-   const properties=visible({resource,operation},2);const selector=properties.filter(p=>p.name==='operation');assert.equal(selector.length,1);assert.deepEqual(selector[0].options.map(o=>o.value),operations);
+   const properties=visible({resource,operation},2);const selector=properties.filter(p=>p.name==='operation');assert.equal(selector.length,1);assert.deepEqual(selector[0].options.map(o=>o.value),resource==='video'?[...operations,'modelVideo','modelVideoResult']:operations);
    const params=NodeHelpers.getNodeParameters(description.properties,{resource,operation,[fields[operation]]:'Keep this prompt'},true,false,{typeVersion:2},description);
    assert.equal(params.operation,operation);assert.equal(params.resource,resource);assert.equal(params[fields[operation]],'Keep this prompt');
   }
