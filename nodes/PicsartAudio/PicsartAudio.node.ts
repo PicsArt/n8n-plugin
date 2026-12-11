@@ -11,6 +11,7 @@ import type {
 import { ApplicationError, NodeOperationError } from 'n8n-workflow';
 import registry from './registry.json';
 import seedAudio15 from './seedAudio15.json';
+import seedAudio15Copy from './seedAudio15Copy.json';
 import { speechCatalogs, speechVoices } from './speechVoices';
 import { waitBeforeGenerationPoll } from '../PicsartGeneration/execute/pollDelay';
 
@@ -525,7 +526,12 @@ for (const [operation] of Object.entries(seedModes)) {
 	const selector = properties.find(
 		(p) => p.name === 'model' && p.displayOptions?.show?.operation?.includes(operation),
 	);
-	if (selector?.options) selector.options.push({ name: 'Seed Audio 1.5', value: 'seed-audio-1.5' });
+	if (selector?.options)
+		selector.options.push({
+			name: seedAudio15Copy.name,
+			value: seedAudio15Copy.id,
+			description: seedAudio15Copy.description,
+		});
 }
 const formSchemas = [
 	...Object.entries(schemas).map(([model, schema]) => ({
