@@ -1,3 +1,4 @@
+import { isTransientResultTransportError } from '../PicsartGeneration/execute/resultTransportError';
 import type {
 	IExecuteFunctions,
 	ILoadOptionsFunctions,
@@ -588,18 +589,28 @@ function resultUrls(result: { url?: unknown; items?: unknown } | undefined): str
 	return [...new Set(urls)];
 }
 export async function waitForAudioResult(context: IExecuteFunctions, id: string, attempts = 300) {
+	let transportRetries = 0;
 	for (let attempt = 0; attempt < attempts; attempt++) {
 		await waitBeforeGenerationPoll(attempt);
-		const envelope = await context.helpers.httpRequestWithAuthentication.call(
-			context,
-			'picsartOAuth2Api',
-			{
-				method: 'GET',
-				url: baseUrl + '/' + encodeURIComponent(id) + '/result',
-				headers: { Accept: 'application/json', platform: 'api', 'X-Touchpoint': 'sdk' },
-				timeout: 30000,
-			},
-		);
+		let envelope;
+		try {
+			envelope = await context.helpers.httpRequestWithAuthentication.call(
+				context,
+				'picsartOAuth2Api',
+				{
+					method: 'GET',
+					url: baseUrl + '/' + encodeURIComponent(id) + '/result',
+					headers: { Accept: 'application/json', platform: 'api', 'X-Touchpoint': 'sdk' },
+					timeout: 30000,
+				},
+			);
+		} catch (error) {
+			if (transportRetries < 2 && attempt + 1 < attempts && isTransientResultTransportError(error)) {
+				transportRetries++;
+				continue;
+			}
+			throw error;
+		}
 		const r = envelope?.response;
 		if (envelope?.status !== 'success' || r?.id !== id)
 			throw new ApplicationError('Invalid audio result or mismatched task ID.');

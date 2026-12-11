@@ -48,3 +48,10 @@ and with/without `--stop-on-error`. It verifies exactly one POST and no GET/retr
 unknown submission status (not a fabricated task ID), preserved provider error,
 and guidance against duplicate generation. These are network-disabled fixture
 checks, not evidence that a real provider accepted or charged a failed request.
+
+The `transport-recovery` case destroys the socket on the second result GET.
+Both node families must complete on the next GET, keep the two-second spacing,
+and make exactly one POST. Production handling allows at most two transport
+retries in total, counted within the configured result-check limit. Only
+ECONNABORTED, ECONNRESET, ETIMEDOUT and EAI_AGAIN qualify; HTTP, authentication,
+billing, rate-limit and certificate failures are not retried by this logic.

@@ -4,7 +4,7 @@ import argparse, hashlib, json, pathlib, subprocess, tempfile, uuid
 parser=argparse.ArgumentParser()
 parser.add_argument('--media',choices=['audio','video'],default='audio',help='Packaged node family to execute')
 parser.add_argument('--poll-checks',type=int,default=300,help='Video polling limit; audio retains its production limit of300')
-parser.add_argument('--case',choices=['completed','mismatched','failed','missing-media','service-unavailable','pending-expiry','submission-unavailable'],default='completed')
+parser.add_argument('--case',choices=['completed','mismatched','failed','missing-media','service-unavailable','pending-expiry','submission-unavailable','transport-recovery'],default='completed')
 parser.add_argument('--stop-on-error',action='store_true',help='Assert native execution fails while preserving the accepted task')
 parser.add_argument('--archive',type=pathlib.Path,required=True,help='Candidate npm tarball to test')
 parser.add_argument('--image',default='picsart-n8n-oauth-security-review:latest',help='Existing local image with n8n on PATH; no image installation performed')
@@ -56,6 +56,7 @@ const server=http.createServer((req,res)=>{
    if(gets===2&&testCase==='service-unavailable'){res.statusCode=503;output={error:'Synthetic result service unavailable'};}
   }else{res.statusCode=500;output={error:'Unexpected fixture request'};}
   fs.appendFileSync('/tmp/requests.jsonl',JSON.stringify(log)+'\n');
+  if(req.method==='GET'&&gets===2&&testCase==='transport-recovery'){req.socket.destroy();return;}
   res.setHeader('content-type','application/json');res.end(JSON.stringify(output));
  });
 });
@@ -125,7 +126,7 @@ with tempfile.TemporaryDirectory(prefix='picsart-audio-completion-') as temp:
             item=result['data']['resultData']['runData']['Music'][0]['data']['main'][0][0]
             o=item['json']
             assert o['task_id']==task
-            if case=='completed':
+            if case in ['completed','transport-recovery']:
                 assert o['completed'] is True
                 assert o['api_response']==fixture and o['result']==fixture['response']['result']
                 assert o['url']==live['url'] and o['urls']==live['urls']
@@ -141,12 +142,14 @@ with tempfile.TemporaryDirectory(prefix='picsart-audio-completion-') as temp:
         requests=[json.loads(line) for line in run('exec',name,'cat','/tmp/requests.jsonl').splitlines()]
         expected_gets=(args.poll_checks if is_video else 300) if case=='pending-expiry' else 2
         if case=='submission-unavailable': expected_gets=0
+        if case=='transport-recovery': expected_gets=3
         assert [r['method'] for r in requests]==['POST']+['GET']*expected_gets,requests
         if case=='pending-expiry':
             assert requests[-1]['time']-requests[1]['time']>=(expected_gets-1)*2000
             assert all(b['time']-a['time']>=1900 for a,b in zip(requests[1:-1],requests[2:]))
         assert all(r['oauth'] and r['platform']=='api' and r['touchpoint']=='sdk' for r in requests)
         if expected_gets: assert requests[2]['time']-requests[1]['time']>=1900
+        if case=='transport-recovery': assert requests[3]['time']-requests[2]['time']>=1900
         if is_video:
             command=requests[0]['body']['params']
             assert command['model']=='seedance-2.5'
