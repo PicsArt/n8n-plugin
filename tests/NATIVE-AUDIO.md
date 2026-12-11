@@ -41,3 +41,10 @@ python3 scripts/validate-native-audio.py --media video --case pending-expiry --p
 ```
 
 `--poll-checks` exercises the new video's supported user-selected limit without patching the node. A two-check run proves that configured limit, not exhaustion of the default300-check limit. Audio still uses its fixed300-check production limit; the harness rejects a different value for audio. Video failures and task-ID mismatch are synthetic fixtures. These checks do not prove live generation, token refresh or provider availability.
+
+The `submission-unavailable` case returns a synthetic HTTP 503 from POST before
+any task ID reaches the node. Run it with both `--media audio` and `--media video`,
+and with/without `--stop-on-error`. It verifies exactly one POST and no GET/retry,
+unknown submission status (not a fabricated task ID), preserved provider error,
+and guidance against duplicate generation. These are network-disabled fixture
+checks, not evidence that a real provider accepted or charged a failed request.

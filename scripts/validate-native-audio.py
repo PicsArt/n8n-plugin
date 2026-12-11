@@ -4,7 +4,7 @@ import argparse, hashlib, json, pathlib, subprocess, tempfile, uuid
 parser=argparse.ArgumentParser()
 parser.add_argument('--media',choices=['audio','video'],default='audio',help='Packaged node family to execute')
 parser.add_argument('--poll-checks',type=int,default=300,help='Video polling limit; audio retains its production limit of300')
-parser.add_argument('--case',choices=['completed','mismatched','failed','missing-media','service-unavailable','pending-expiry'],default='completed')
+parser.add_argument('--case',choices=['completed','mismatched','failed','missing-media','service-unavailable','pending-expiry','submission-unavailable'],default='completed')
 parser.add_argument('--stop-on-error',action='store_true',help='Assert native execution fails while preserving the accepted task')
 parser.add_argument('--archive',type=pathlib.Path,required=True,help='Candidate npm tarball to test')
 parser.add_argument('--image',default='picsart-n8n-oauth-security-review:latest',help='Existing local image with n8n on PATH; no image installation performed')
@@ -50,6 +50,7 @@ const server=http.createServer((req,res)=>{
   let output;
   if(req.method==='POST'&&req.url===path+'submit'){
    log.body=JSON.parse(body);output={status:'success',response:{id:task,status:'ACCEPTED'}};
+   if(testCase==='submission-unavailable'){res.statusCode=503;output={error:'Synthetic ambiguous submission'};}
   }else if(req.method==='GET'&&req.url===path+task+'/result'){
    gets++;output=gets===1?{status:'success',response:{id:task,status:'IN_PROGRESS'}}:fixture;
    if(gets===2&&testCase==='service-unavailable'){res.statusCode=503;output={error:'Synthetic result service unavailable'};}
@@ -89,7 +90,26 @@ with tempfile.TemporaryDirectory(prefix='picsart-audio-completion-') as temp:
         execution=subprocess.run(['docker','exec','-e','NODE_OPTIONS=--require=/tmp/preload.cjs',name,'n8n','execute','--id=AudioCompletionDec10','--rawOutput'],capture_output=True,text=True,timeout=720 if case=='pending-expiry' else 90)
         raw=execution.stdout
         result=json.JSONDecoder().raw_decode(raw[raw.index('{\n  "data"'):])[0]
-        if args.stop_on_error:
+        if case=='submission-unavailable':
+            if args.stop_on_error:
+                assert execution.returncode != 0 and result['status']=='error'
+                error=result['data']['resultData']['error']
+                assert 'Submission status is unknown' in error['description']
+                assert 'may have accepted' in error['description']
+                assert 'consider setting' not in error['message']
+                assert error['context']['itemIndex']==0
+                o={'error':error['message'],'description':error['description']}
+                item={}
+            else:
+                assert execution.returncode==0 and result['finished']
+                item=result['data']['resultData']['runData']['Music'][0]['data']['main'][0][0]
+                o=item['json']
+                assert o['submission_status']=='unknown' and 'task_id' not in o
+                assert 'may have accepted' in o['recovery']
+                assert 'consider setting' not in o['error']
+                assert item['pairedItem']=={'item':0}
+            assert 'Service unavailable' in o['error']
+        elif args.stop_on_error:
             assert execution.returncode != 0 and result['status']=='error'
             error=result['data']['resultData']['error']
             assert task in error['description']
@@ -120,12 +140,13 @@ with tempfile.TemporaryDirectory(prefix='picsart-audio-completion-') as temp:
             assert item['pairedItem']=={'item':0}
         requests=[json.loads(line) for line in run('exec',name,'cat','/tmp/requests.jsonl').splitlines()]
         expected_gets=(args.poll_checks if is_video else 300) if case=='pending-expiry' else 2
+        if case=='submission-unavailable': expected_gets=0
         assert [r['method'] for r in requests]==['POST']+['GET']*expected_gets,requests
         if case=='pending-expiry':
             assert requests[-1]['time']-requests[1]['time']>=(expected_gets-1)*2000
             assert all(b['time']-a['time']>=1900 for a,b in zip(requests[1:-1],requests[2:]))
         assert all(r['oauth'] and r['platform']=='api' and r['touchpoint']=='sdk' for r in requests)
-        assert requests[2]['time']-requests[1]['time']>=1900
+        if expected_gets: assert requests[2]['time']-requests[1]['time']>=1900
         if is_video:
             command=requests[0]['body']['params']
             assert command['model']=='seedance-2.5'
@@ -141,6 +162,6 @@ with tempfile.TemporaryDirectory(prefix='picsart-audio-completion-') as temp:
         evidence['poll_checks']=args.poll_checks if is_video else 300
         args.output.parent.mkdir(parents=True,exist_ok=True)
         args.output.write_text(json.dumps(evidence,indent=2)+'\n')
-        print(json.dumps({'passed':True,'case':case,'requests':len(requests),'poll_delay_ms':requests[2]['time']-requests[1]['time'],'task_id':task,'completed':o['completed'],'credits_spent':0}))
+        print(json.dumps({'passed':True,'case':case,'requests':len(requests),'poll_delay_ms':requests[2]['time']-requests[1]['time'] if expected_gets else None,'task_id':o.get('task_id'),'completed':o.get('completed'),'credits_spent':0}))
     finally:
         subprocess.run(['docker','rm','-f',name],capture_output=True,timeout=30)
