@@ -55,3 +55,10 @@ and make exactly one POST. Production handling allows at most two transport
 retries in total, counted within the configured result-check limit. Only
 ECONNABORTED, ECONNRESET, ETIMEDOUT and EAI_AGAIN qualify; HTTP, authentication,
 billing, rate-limit and certificate failures are not retried by this logic.
+
+The audio-only `invalid-integer` case imports a Qwen speech node with seed0.5.
+Run with and without `--stop-on-error`. The exact packaged node must reject the
+input before any HTTP request, retain item attribution, and never report an
+unknown submission or invent a task ID. The request log is initialized before
+execution, so an empty log is checked explicitly rather than inferred from an
+absent output. This fixture validates native input handling, not live generation.

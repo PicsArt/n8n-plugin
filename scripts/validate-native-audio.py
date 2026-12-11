@@ -4,7 +4,7 @@ import argparse, hashlib, json, pathlib, subprocess, tempfile, uuid
 parser=argparse.ArgumentParser()
 parser.add_argument('--media',choices=['audio','video'],default='audio',help='Packaged node family to execute')
 parser.add_argument('--poll-checks',type=int,default=300,help='Video polling limit; audio retains its production limit of300')
-parser.add_argument('--case',choices=['completed','mismatched','failed','missing-media','service-unavailable','pending-expiry','submission-unavailable','transport-recovery'],default='completed')
+parser.add_argument('--case',choices=['completed','mismatched','failed','missing-media','service-unavailable','pending-expiry','submission-unavailable','transport-recovery','invalid-integer'],default='completed')
 parser.add_argument('--stop-on-error',action='store_true',help='Assert native execution fails while preserving the accepted task')
 parser.add_argument('--archive',type=pathlib.Path,required=True,help='Candidate npm tarball to test')
 parser.add_argument('--image',default='picsart-n8n-oauth-security-review:latest',help='Existing local image with n8n on PATH; no image installation performed')
@@ -12,6 +12,7 @@ parser.add_argument('--output',type=pathlib.Path,required=True,help='Evidence JS
 args=parser.parse_args()
 case=args.case
 is_video=args.media=='video'
+if case=='invalid-integer' and is_video: parser.error('Integer fixture currently covers the audio node only')
 if not 2 <= args.poll_checks <= 300: parser.error('--poll-checks must be2..300')
 if not is_video and args.poll_checks!=300: parser.error('Audio fixture retains its fixed300-check limit')
 if args.stop_on_error and case=='completed': parser.error('--stop-on-error requires a failure case')
@@ -43,6 +44,7 @@ const fixture=JSON.parse(fs.readFileSync('/tmp/fixture.json'));
 const task=fs.readFileSync('/tmp/task.txt','utf8');
 const testCase=fs.readFileSync('/tmp/case.txt','utf8');
 let gets=0;
+fs.writeFileSync('/tmp/requests.jsonl','');
 const server=http.createServer((req,res)=>{
  let body='';req.on('data',chunk=>body+=chunk);req.on('end',()=>{
   const path='/workflows/v1/models/';
@@ -71,6 +73,8 @@ nodes=[dict(id='start',name='Start',type='n8n-nodes-base.manualTrigger',typeVers
 workflow=dict(id='AudioCompletionDec10',name='Isolated recorded audio completion',active=False,nodes=nodes,connections={'Start':{'main':[[{'node':'Music','type':'main','index':0}]]}},settings={'executionOrder':'v1'})
 if is_video:
     nodes[1].update(type='@picsart/n8n-nodes-picsart-creative-apis.picsartGeneration',typeVersion=2,parameters={'resource':'video','operation':'modelVideo','authentication':'oAuth2','videoModel':'seedance-2.5','videoModelPolls':args.poll_checks,'videoParameters_seedance_2_5':{'prompt':'Isolated completion fixture','duration':4,'draft':True,'resolution':'480p','generateAudio':False}})
+if case=='invalid-integer':
+    nodes[1]['parameters']={'operation':'text_to_speech','model':'qwen-audio-3.1-tts-next','prompt':'Isolated input validation','advanced':{'seed':0.5}}
 if case!='completed' and not args.stop_on_error: nodes[1]['continueOnFail']=True
 with tempfile.TemporaryDirectory(prefix='picsart-audio-completion-') as temp:
     t=pathlib.Path(temp)
@@ -91,7 +95,22 @@ with tempfile.TemporaryDirectory(prefix='picsart-audio-completion-') as temp:
         execution=subprocess.run(['docker','exec','-e','NODE_OPTIONS=--require=/tmp/preload.cjs',name,'n8n','execute','--id=AudioCompletionDec10','--rawOutput'],capture_output=True,text=True,timeout=720 if case=='pending-expiry' else 90)
         raw=execution.stdout
         result=json.JSONDecoder().raw_decode(raw[raw.index('{\n  "data"'):])[0]
-        if case=='submission-unavailable':
+        if case=='invalid-integer':
+            if args.stop_on_error:
+                assert execution.returncode != 0 and result['status']=='error'
+                error=result['data']['resultData']['error']
+                assert 'Invalid range for seed' in error['message'],error
+                assert 'Submission status is unknown' not in error.get('description','')
+                assert error['context']['itemIndex']==0
+                o={'error':error['message']};item={}
+            else:
+                assert execution.returncode==0 and result['finished']
+                item=result['data']['resultData']['runData']['Music'][0]['data']['main'][0][0]
+                o=item['json']
+                assert 'Invalid range for seed' in o['error'],o
+                assert 'task_id' not in o and 'submission_status' not in o and 'recovery' not in o
+                assert item['pairedItem']=={'item':0}
+        elif case=='submission-unavailable':
             if args.stop_on_error:
                 assert execution.returncode != 0 and result['status']=='error'
                 error=result['data']['resultData']['error']
@@ -141,9 +160,9 @@ with tempfile.TemporaryDirectory(prefix='picsart-audio-completion-') as temp:
             assert item['pairedItem']=={'item':0}
         requests=[json.loads(line) for line in run('exec',name,'cat','/tmp/requests.jsonl').splitlines()]
         expected_gets=(args.poll_checks if is_video else 300) if case=='pending-expiry' else 2
-        if case=='submission-unavailable': expected_gets=0
+        if case in ['submission-unavailable','invalid-integer']: expected_gets=0
         if case=='transport-recovery': expected_gets=3
-        assert [r['method'] for r in requests]==['POST']+['GET']*expected_gets,requests
+        assert [r['method'] for r in requests]==([] if case=='invalid-integer' else ['POST']+['GET']*expected_gets),requests
         if case=='pending-expiry':
             assert requests[-1]['time']-requests[1]['time']>=(expected_gets-1)*2000
             assert all(b['time']-a['time']>=1900 for a,b in zip(requests[1:-1],requests[2:]))
@@ -157,7 +176,7 @@ with tempfile.TemporaryDirectory(prefix='picsart-audio-completion-') as temp:
             drive=command['options']['drive']
             assert drive['name']=='Picsart video draft.mp4' and drive['attributes']['model']=='seedance-2.5'
             assert json.loads(drive['attributes']['aiSDKPayload'])==command['params']
-        else:
+        elif case!='invalid-integer':
             assert requests[0]['body']=={'params':{'model':'elevenlabs-music-v2','params':{'duration':10,'isInstrumental':True,'prompt':'Isolated completion fixture'}}}
         evidence={'package_sha256':hashlib.sha256(archive.read_bytes()).hexdigest(),'image_id':run('image','inspect',image,'--format','{{.Id}}').strip(),'n8n_version':run('exec',name,'n8n','--version').strip(),'network':'none','active':False,'credentials':'synthetic only','requests':requests,'output':o,'pairedItem':item.get('pairedItem'),'stop_on_error':args.stop_on_error,'execution_exit_code':execution.returncode,'credits_spent':0,'scope':'Native packaged-node import/execution with intercepted loopback HTTP and synthetic fixture; not live OAuth or provider execution'}
         evidence['case']=case
