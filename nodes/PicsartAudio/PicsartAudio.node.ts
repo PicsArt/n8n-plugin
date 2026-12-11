@@ -1,3 +1,4 @@
+import { NodeApiError, type JsonObject } from 'n8n-workflow';
 import { isTransientResultTransportError } from '../PicsartGeneration/execute/resultTransportError';
 import type {
 	IExecuteFunctions,
@@ -609,7 +610,9 @@ export async function waitForAudioResult(context: IExecuteFunctions, id: string,
 				transportRetries++;
 				continue;
 			}
-			throw error;
+			throw new NodeApiError(context.getNode(), error as JsonObject, {
+				message: error instanceof Error ? error.message : 'Result request failed',
+			});
 		}
 		const r = envelope?.response;
 		if (envelope?.status !== 'success' || r?.id !== id)
