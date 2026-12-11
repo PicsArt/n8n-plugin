@@ -32,6 +32,7 @@ export async function executeText2Video(
 		throw new NodeOperationError(context.getNode(), 'Video length must be between 1 and 20 seconds', { itemIndex });
 	}
 
+	let inferenceId: string | undefined;
 	try {
 		const submitResponse = await context.helpers.httpRequestWithAuthentication.call(context, picsartCredentialType(context), {
 			method: 'POST',
@@ -51,7 +52,7 @@ export async function executeText2Video(
 			},
 		});
 
-		const inferenceId = submitResponse.inference_id || submitResponse.id || submitResponse.transactionId;
+		inferenceId = submitResponse.inference_id || submitResponse.id || submitResponse.transactionId;
 		if (!inferenceId) {
 			throw new NodeOperationError(
 				context.getNode(),
@@ -87,6 +88,6 @@ export async function executeText2Video(
 			pairedItem: itemIndex,
 		});
 	} catch (error: any) {
-		handleApiError(context, error, itemIndex);
+		handleApiError(context, error, itemIndex, inferenceId ? [inferenceId] : []);
 	}
 }

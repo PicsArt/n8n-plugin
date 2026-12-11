@@ -80,6 +80,7 @@ export async function executePaintingEdit(
 	const { body, contentType } = buildMultipartFormData(formFields);
 	const ext = fileExtensionForFormat(format);
 
+	let inferenceId: string | undefined;
 	try {
 		const submitResponse = await context.helpers.httpRequestWithAuthentication.call(context, picsartCredentialType(context), {
 			method: 'POST',
@@ -93,7 +94,7 @@ export async function executePaintingEdit(
 
 		let imageUrls = extractPaintingImageUrls(submitResponse, count);
 		let result: any = submitResponse;
-		let inferenceId: string | undefined =
+		inferenceId =
 			submitResponse.inference_id || submitResponse.transactionId || submitResponse.transaction_id;
 
 		// Async: top-level `id` is the inference / transaction id (not the same as asset ids inside data[]).
@@ -144,6 +145,6 @@ export async function executePaintingEdit(
 			});
 		}
 	} catch (error: any) {
-		handleApiError(context, error, itemIndex);
+		handleApiError(context, error, itemIndex, inferenceId ? [inferenceId] : []);
 	}
 }

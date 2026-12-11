@@ -81,6 +81,7 @@ export async function executeImage2Video(
 	}
 	const { body, contentType } = buildMultipartFormData(formFields);
 
+	let inferenceId: string | undefined;
 	try {
 		const submitResponse = await context.helpers.httpRequestWithAuthentication.call(context, picsartCredentialType(context), {
 			method: 'POST',
@@ -91,7 +92,7 @@ export async function executeImage2Video(
 			},
 			body,
 		});
-		const inferenceId = submitResponse.inference_id || submitResponse.id || submitResponse.transactionId;
+		inferenceId = submitResponse.inference_id || submitResponse.id || submitResponse.transactionId;
 		if (!inferenceId) {
 			throw new NodeOperationError(
 				context.getNode(),
@@ -127,6 +128,6 @@ export async function executeImage2Video(
 			pairedItem: itemIndex,
 		});
 	} catch (error: any) {
-		handleApiError(context, error, itemIndex);
+		handleApiError(context, error, itemIndex, inferenceId ? [inferenceId] : []);
 	}
 }
