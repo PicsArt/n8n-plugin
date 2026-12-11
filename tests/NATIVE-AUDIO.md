@@ -18,8 +18,14 @@ Every run uses a unique disposable container, temporary database, inactive workf
 
 Assertions cover exactly one submission followed by two result reads, at least1.9seconds between polling requests, bearer/header injection from the synthetic credential, request parameter mapping, full-envelope preservation, final URL mapping and paired-item linkage. Negative cases must preserve the accepted task ID, suppress final URLs and instruct recovery without resubmission. The FAILED and missing-media envelopes are deliberate synthetic cases. The service-unavailable case returns HTTP 503 on the second result read and verifies that n8n preserves the accepted task ID without another submission. n8n normalizes the HTTP error to “Service unavailable”. After acceptance, the node replaces n8n's generic automatic-retry hint with saved-task recovery guidance; the native test asserts the unsafe hint is absent. The provider error classification remains visible.
 
-These checks do not prove real token refresh, provider availability, task expiry after the full polling limit, video-node behavior, UI rendering, or public-package deployment. Run the other regression and live-validation checks separately. Do not point the test at a production database or supply production credentials.
+These checks do not prove real token refresh, provider availability, provider-side task expiry or retention, video-node behavior, UI rendering, or public-package deployment. Run the other regression and live-validation checks separately. Do not point the test at a production database or supply production credentials.
 
 ## Normal stop-on-error behavior
 
 Add `--stop-on-error` to a failure case to validate the default workflow failure path instead of continue-on-fail output. The test requires a nonzero execution exit, workflow error status, preserved task ID and recovery instructions in the error description, original item index, and no successful node output. It also verifies the same single submission/two result reads. The completed case cannot be used with this flag.
+
+## Full polling limit
+
+Use `--case pending-expiry` to exercise the unmodified production limit of 300 result reads with the real two-second polling delay. Allow about ten minutes; the harness grants the execution twelve minutes and the disposable container fifteen minutes. It does not shorten the node's timeout, replace its timer, or access the network.
+
+The fixture remains IN_PROGRESS throughout. Assertions require exactly one POST and 300 GETs, at least 598 seconds between first and last result reads, at least 1.9 seconds between each pair of reads, no final media output, and a preserved task ID with explicit recovery instructions. The command exits only after the native execution has returned and these assertions pass. This proves polling-limit exhaustion against a synthetic service, not provider-side task retention or expiry.

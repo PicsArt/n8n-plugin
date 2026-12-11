@@ -2,7 +2,7 @@
 import argparse, hashlib, json, pathlib, subprocess, tempfile, uuid
 
 parser=argparse.ArgumentParser()
-parser.add_argument('--case',choices=['completed','mismatched','failed','missing-media','service-unavailable'],default='completed')
+parser.add_argument('--case',choices=['completed','mismatched','failed','missing-media','service-unavailable','pending-expiry'],default='completed')
 parser.add_argument('--stop-on-error',action='store_true',help='Assert native execution fails while preserving the accepted task')
 parser.add_argument('--archive',type=pathlib.Path,required=True,help='Candidate npm tarball to test')
 parser.add_argument('--image',default='picsart-n8n-oauth-security-review:latest',help='Existing local image with n8n on PATH; no image installation performed')
@@ -20,6 +20,7 @@ task=fixture['response']['id']
 if case=='mismatched': fixture['response']['id']='different-task'
 if case=='failed': fixture['response']['status']='FAILED'
 if case=='missing-media': fixture['response']['result']={}
+if case=='pending-expiry': fixture['response']={'id':task,'status':'IN_PROGRESS'}
 
 def run(*args):
     p = subprocess.run(['docker', *args], capture_output=True, text=True, timeout=90)
@@ -68,14 +69,14 @@ with tempfile.TemporaryDirectory(prefix='picsart-audio-completion-') as temp:
     (t/'preload.cjs').write_text(preload)
     (t/'credentials.json').write_text(json.dumps([{'id':'SyntheticOnly','name':'Synthetic only','type':'picsartOAuth2Api','data':{'oauthTokenData':{'access_token':'synthetic-invalid-not-a-secret','token_type':'Bearer'}}}]))
     try:
-        run('run','--pull','never','-d','--name',name,'--network','none','--tmpfs','/home/node/.n8n:uid=1000,gid=1000,mode=0700','--mount',f'type=bind,src={archive},dst=/tmp/candidate.tgz,readonly','-e','NODE_PATH=/usr/local/lib/node_modules/n8n/node_modules','-e','N8N_DIAGNOSTICS_ENABLED=false','-e','N8N_VERSION_NOTIFICATIONS_ENABLED=false','--entrypoint','/bin/sh',image,'-c','sleep 300')
+        run('run','--pull','never','-d','--name',name,'--network','none','--tmpfs','/home/node/.n8n:uid=1000,gid=1000,mode=0700','--mount',f'type=bind,src={archive},dst=/tmp/candidate.tgz,readonly','-e','NODE_PATH=/usr/local/lib/node_modules/n8n/node_modules','-e','N8N_DIAGNOSTICS_ENABLED=false','-e','N8N_VERSION_NOTIFICATIONS_ENABLED=false','--entrypoint','/bin/sh',image,'-c','sleep 900' if case=='pending-expiry' else 'sleep 300')
         package='/home/node/.n8n/nodes/node_modules/@picsart/n8n-nodes-picsart-creative-apis'
         run('exec',name,'mkdir','-p',package)
         run('exec',name,'tar','-xzf','/tmp/candidate.tgz','-C',package,'--strip-components=1')
         for f in t.iterdir(): run('cp',str(f),name+':/tmp/'+f.name)
         run('exec',name,'n8n','import:credentials','--input=/tmp/credentials.json')
         run('exec',name,'n8n','import:workflow','--input=/tmp/workflow.json')
-        execution=subprocess.run(['docker','exec','-e','NODE_OPTIONS=--require=/tmp/preload.cjs',name,'n8n','execute','--id=AudioCompletionDec10','--rawOutput'],capture_output=True,text=True,timeout=90)
+        execution=subprocess.run(['docker','exec','-e','NODE_OPTIONS=--require=/tmp/preload.cjs',name,'n8n','execute','--id=AudioCompletionDec10','--rawOutput'],capture_output=True,text=True,timeout=720 if case=='pending-expiry' else 90)
         raw=execution.stdout
         result=json.JSONDecoder().raw_decode(raw[raw.index('{\n  "data"'):])[0]
         if args.stop_on_error:
@@ -100,7 +101,7 @@ with tempfile.TemporaryDirectory(prefix='picsart-audio-completion-') as temp:
                 assert o['url']==live['url'] and o['urls']==live['urls']
             else:
                 assert o['completed'] is False and 'url' not in o and 'urls' not in o
-                expected={'mismatched':'mismatched task ID','failed':'failed or returned an unknown status','missing-media':'contains no media','service-unavailable':'Service unavailable'}[case]
+                expected={'mismatched':'mismatched task ID','failed':'failed or returned an unknown status','missing-media':'contains no media','service-unavailable':'Service unavailable','pending-expiry':'exceeded the polling limit'}[case]
                 assert expected in o['error'],o
                 if case=='service-unavailable':
                     assert 'retry automatically' not in o['error'],o
@@ -108,7 +109,11 @@ with tempfile.TemporaryDirectory(prefix='picsart-audio-completion-') as temp:
                 assert 'Do not automatically resubmit' in o['recovery']
             assert item['pairedItem']=={'item':0}
         requests=[json.loads(line) for line in run('exec',name,'cat','/tmp/requests.jsonl').splitlines()]
-        assert [r['method'] for r in requests]==['POST','GET','GET'],requests
+        expected_gets=300 if case=='pending-expiry' else 2
+        assert [r['method'] for r in requests]==['POST']+['GET']*expected_gets,requests
+        if case=='pending-expiry':
+            assert requests[-1]['time']-requests[1]['time']>=598000
+            assert all(b['time']-a['time']>=1900 for a,b in zip(requests[1:-1],requests[2:]))
         assert all(r['oauth'] and r['platform']=='api' and r['touchpoint']=='sdk' for r in requests)
         assert requests[2]['time']-requests[1]['time']>=1900
         assert requests[0]['body']=={'params':{'model':'elevenlabs-music-v2','params':{'duration':10,'isInstrumental':True,'prompt':'Isolated completion fixture'}}}
