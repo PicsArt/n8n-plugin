@@ -188,3 +188,18 @@ test('accepted generation replaces generic automatic-retry hint and retains prov
   assert.deepEqual(ctx.calls.map(c=>c.options.method),['POST','GET']);
  }
 });
+
+for(const operation of ['generate_voiceover','text_to_speech'])for(const model of ['seed-tts-3.0','qwen-audio-3.1-tts-next','qwen-audio-3.1-tts-flash'])test(operation+' completes '+model+' using selected controls',async()=>{
+ const advanced=model==='seed-tts-3.0'?{voiceId:'multi_male_mpho_v3_uranus_bigtts',instructions:'Speak softly',pitch:0}:model==='qwen-audio-3.1-tts-next'?{audioUrls:'https://example.com/1.wav\nhttps://example.com/2.wav',volume:0}:{voiceId:'longanhuan_v3.1',seed:0};
+ const ctx=context([{operation,model,prompt:'Hello',advanced}],[accepted,completed]);
+ const out=await node.execute.call(ctx);
+ assert.equal(ctx.calls.length,2);assert.equal(ctx.calls[0].options.body.params.model,model);
+ const expected={...advanced,prompt:'Hello'};
+ if(expected.audioUrls)expected.audioUrls=expected.audioUrls.split('\n');
+ assert.deepEqual(ctx.calls[0].options.body.params.params,expected);
+ assert.equal(out[0][0].json.url,'https://example.com/final.wav');
+});
+for(const [model,n] of [['seed-tts-3.0',10000],['qwen-audio-3.1-tts-next',3000]])test(model+' rejects overlong text before submission',async()=>{
+ const ctx=context([{operation:'text_to_speech',model,prompt:'x'.repeat(n+1)}],[]);
+ await assert.rejects(node.execute.call(ctx),/maximum length/);assert.equal(ctx.calls.length,0);
+});

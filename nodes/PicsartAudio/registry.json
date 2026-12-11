@@ -24,7 +24,10 @@
         "gemini-2.5-pro-tts",
         "gemini-3.8-flash-tts",
         "gemini-3.8-flash-lite-tts",
-        "async-flash-v1"
+        "async-flash-v1",
+        "seed-tts-3.0",
+        "qwen-audio-3.1-tts-next",
+        "qwen-audio-3.1-tts-flash"
       ]
     },
     "text_to_speech": {
@@ -40,7 +43,10 @@
         "gemini-2.5-pro-tts",
         "gemini-3.8-flash-tts",
         "gemini-3.8-flash-lite-tts",
-        "async-flash-v1"
+        "async-flash-v1",
+        "seed-tts-3.0",
+        "qwen-audio-3.1-tts-next",
+        "qwen-audio-3.1-tts-flash"
       ]
     },
     "generate_sound_effects": {
@@ -909,6 +915,183 @@
       "prompt": {
         "type": "string",
         "label": "Prompt"
+      }
+    },
+    "seed-tts-3.0": {
+      "prompt": {
+        "type": "string",
+        "label": "Prompt",
+        "maxLength": 10000
+      },
+      "voiceId": {
+        "type": "string",
+        "default": "multi_male_mpho_v3_uranus_bigtts",
+        "label": "Voice"
+      },
+      "instructions": {
+        "type": "string",
+        "label": "Delivery"
+      },
+      "format": {
+        "type": "string",
+        "enum": [
+          "mp3",
+          "wav",
+          "pcm",
+          "ogg_opus"
+        ],
+        "default": "mp3"
+      },
+      "sampleRate": {
+        "type": "number",
+        "enum": [
+          8000,
+          16000,
+          22050,
+          24000,
+          32000,
+          44100,
+          48000
+        ],
+        "default": 24000
+      },
+      "speed": {
+        "type": "number",
+        "min": 0.5,
+        "max": 2,
+        "step": 0.1,
+        "default": 1
+      },
+      "volume": {
+        "type": "number",
+        "min": 0.5,
+        "max": 2,
+        "step": 0.1,
+        "default": 1
+      },
+      "pitch": {
+        "type": "number",
+        "min": -12,
+        "max": 12,
+        "default": 0
+      }
+    },
+    "qwen-audio-3.1-tts-next": {
+      "prompt": {
+        "type": "string",
+        "label": "Prompt",
+        "maxLength": 3000
+      },
+      "audioUrls": {
+        "type": "file",
+        "required": false,
+        "label": "Reference Voices",
+        "accept": "audio",
+        "max": 3
+      },
+      "format": {
+        "type": "string",
+        "enum": [
+          "wav",
+          "mp3"
+        ],
+        "default": "wav"
+      },
+      "sampleRate": {
+        "type": "number",
+        "enum": [
+          8000,
+          16000,
+          24000,
+          44100,
+          48000
+        ],
+        "default": 48000
+      },
+      "channels": {
+        "type": "number",
+        "enum": [
+          1,
+          2
+        ],
+        "default": 2
+      },
+      "volume": {
+        "type": "number",
+        "min": 0,
+        "max": 100,
+        "default": 50
+      },
+      "rate": {
+        "type": "number",
+        "min": 0.5,
+        "max": 2,
+        "step": 0.1,
+        "default": 1
+      },
+      "seed": {
+        "type": "number",
+        "min": 0,
+        "max": 2147483647,
+        "step": 1
+      }
+    },
+    "qwen-audio-3.1-tts-flash": {
+      "prompt": {
+        "type": "string",
+        "label": "Prompt"
+      },
+      "voiceId": {
+        "type": "string",
+        "default": "longanhuan_v3.1",
+        "label": "Voice"
+      },
+      "format": {
+        "type": "string",
+        "enum": [
+          "mp3",
+          "wav"
+        ],
+        "default": "mp3"
+      },
+      "sampleRate": {
+        "type": "number",
+        "enum": [
+          8000,
+          12000,
+          16000,
+          22050,
+          24000,
+          44100,
+          48000
+        ],
+        "default": 24000
+      },
+      "volume": {
+        "type": "number",
+        "min": 0,
+        "max": 100,
+        "default": 50
+      },
+      "rate": {
+        "type": "number",
+        "min": 0.5,
+        "max": 2,
+        "step": 0.1,
+        "default": 1
+      },
+      "pitch": {
+        "type": "number",
+        "min": 0.5,
+        "max": 2,
+        "step": 0.1,
+        "default": 1
+      },
+      "seed": {
+        "type": "number",
+        "min": 0,
+        "max": 65535,
+        "step": 1
       }
     }
   }

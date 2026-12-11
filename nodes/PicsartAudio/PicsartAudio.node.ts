@@ -18,6 +18,7 @@ type Field = {
 	enum?: (string | number)[];
 	min?: number;
 	max?: number;
+	maxLength?: number;
 };
 const schemas = registry.schemas as Record<string, Record<string, Field>>;
 const groups = registry.groups as Record<string, { label: string; models: string[] }>;
@@ -54,22 +55,19 @@ const properties: INodeProperties[] = [
 			{
 				name: 'Change a Voice',
 				value: 'change_voice',
-				description:
-					'Change the voice in source audio and return the completed media URL',
+				description: 'Change the voice in source audio and return the completed media URL',
 				action: 'Change a voice',
 			},
 			{
 				name: 'Convert Text to Speech',
 				value: 'text_to_speech',
-				description:
-					'Convert text into speech and return the completed audio URL',
+				description: 'Convert text into speech and return the completed audio URL',
 				action: 'Convert text to speech',
 			},
 			{
 				name: 'Design a Voice',
 				value: 'design_voice',
-				description:
-					'Generate a voice from a description and return its completed media output',
+				description: 'Generate a voice from a description and return its completed media output',
 				action: 'Design a voice',
 			},
 			{
@@ -82,15 +80,13 @@ const properties: INodeProperties[] = [
 			{
 				name: 'Generate Audio From Video',
 				value: 'generate_audio_from_video',
-				description:
-					'Generate audio for a source video and return the completed media URL',
+				description: 'Generate audio for a source video and return the completed media URL',
 				action: 'Generate audio from video',
 			},
 			{
 				name: 'Generate Music',
 				value: 'generate_music',
-				description:
-					'Generate music from a text prompt and return the completed audio URL',
+				description: 'Generate music from a text prompt and return the completed audio URL',
 				action: 'Generate music',
 			},
 			{
@@ -103,8 +99,7 @@ const properties: INodeProperties[] = [
 			{
 				name: 'Generate Voiceover',
 				value: 'generate_voiceover',
-				description:
-					'Generate a voiceover from a script and return the completed audio URL',
+				description: 'Generate a voiceover from a script and return the completed audio URL',
 				action: 'Generate voiceover',
 			},
 			{
@@ -237,6 +232,18 @@ properties.push(
 				description: 'Convert text to multilingual speech for narration and voiceovers',
 			},
 			{
+				name: 'Qwen Audio 3.1 Flash',
+				value: 'qwen-audio-3.1-tts-flash',
+				description:
+					'Convert your script to speech with voice, speed, pitch, and volume controls for narration and voiceovers',
+			},
+			{
+				name: 'Qwen Audio 3.1 Next',
+				value: 'qwen-audio-3.1-tts-next',
+				description:
+					'Generate speech and sound from your text description with up to 3 reference voices for dialogue and narration',
+			},
+			{
 				name: 'Seed Audio',
 				value: 'seed-audio-1.0',
 				description:
@@ -247,6 +254,12 @@ properties.push(
 				value: 'seed-audio-1.0-multilingual',
 				description:
 					'Convert multilingual text to speech using a named voice or a permitted audio reference',
+			},
+			{
+				name: 'Seed TTS 3.0',
+				value: 'seed-tts-3.0',
+				description:
+					'Convert your script to speech with voice, delivery, speed, and pitch controls for narration and voiceovers',
 			},
 		],
 		displayOptions: {
@@ -312,6 +325,18 @@ properties.push(
 				description: 'Convert text to multilingual speech for narration and voiceovers',
 			},
 			{
+				name: 'Qwen Audio 3.1 Flash',
+				value: 'qwen-audio-3.1-tts-flash',
+				description:
+					'Convert your script to speech with voice, speed, pitch, and volume controls for narration and voiceovers',
+			},
+			{
+				name: 'Qwen Audio 3.1 Next',
+				value: 'qwen-audio-3.1-tts-next',
+				description:
+					'Generate speech and sound from your text description with up to 3 reference voices for dialogue and narration',
+			},
+			{
 				name: 'Seed Audio',
 				value: 'seed-audio-1.0',
 				description:
@@ -322,6 +347,12 @@ properties.push(
 				value: 'seed-audio-1.0-multilingual',
 				description:
 					'Convert multilingual text to speech using a named voice or a permitted audio reference',
+			},
+			{
+				name: 'Seed TTS 3.0',
+				value: 'seed-tts-3.0',
+				description:
+					'Convert your script to speech with voice, delivery, speed, and pitch controls for narration and voiceovers',
 			},
 		],
 		displayOptions: {
@@ -674,6 +705,12 @@ export class PicsartAudio implements INodeType {
 						if (typeof value !== spec.type) throw new ApplicationError('Invalid type for ' + key);
 						if (typeof value === 'string' && (key === 'prompt' || spec.required) && !value.trim())
 							throw new ApplicationError('Missing ' + key);
+						if (
+							typeof value === 'string' &&
+							spec.maxLength !== undefined &&
+							Array.from(value).length > spec.maxLength
+						)
+							throw new ApplicationError('Text exceeds the maximum length for ' + key);
 						if (spec.enum && !spec.enum.includes(value as string | number))
 							throw new ApplicationError('Invalid choice for ' + key);
 						if (
