@@ -2,13 +2,13 @@ const {test}=require('node:test');
 const a=require('node:assert/strict');
 const {NodeHelpers}=require('n8n-workflow');
 const {PicsartGeneration}=require('../dist/nodes/PicsartGeneration/PicsartGeneration.node');
-const {executeModelVideo,prepareVideoParams,waitForModelVideo,videoParametersKey}=require('../dist/nodes/PicsartGeneration/unifiedVideo');
+const {executeModelVideo,prepareVideoParams,waitForModelVideo,videoParametersKey,videoRequiredKey,videoSchemas}=require('../dist/nodes/PicsartGeneration/unifiedVideo');
 const delay=require('../dist/nodes/PicsartGeneration/execute/pollDelay');
 const node=new PicsartGeneration();
 const accepted={status:'success',response:{id:'saved',status:'ACCEPTED'}};
 const items=[{url:'https://example.com/video.mp4',kind:'video'},{url:'https://example.com/frame.png',kind:'image'}];
 const done={status:'success',response:{id:'saved',status:'COMPLETED',result:{url:items[0].url,items,model:'seedance-2.5'},usage:3}};
-function context(params,responses=[],keepGoing=false){const calls=[];return {calls,getInputData:()=>[{json:{}}],getNodeParameter:(key,i,fallback)=>params[key]??fallback,getNode:()=>({name:'Generation',type:'test',typeVersion:2,parameters:params}),continueOnFail:()=>keepGoing,helpers:{httpRequestWithAuthentication:async(credential,options)=>{calls.push({credential,options});if(!responses.length)throw Error('Unexpected HTTP');const r=responses.shift();if(r instanceof Error)throw r;return r;}}};}
+function context(params,responses=[],keepGoing=false){for(const [k,spec] of Object.entries(videoSchemas[params.videoModel]||{}))if(spec.required&&params[videoParametersKey(params.videoModel)]?.[k]!==undefined)params[videoRequiredKey(params.videoModel,k)]=params[videoParametersKey(params.videoModel)][k];const calls=[];return {calls,getInputData:()=>[{json:{}}],getNodeParameter:(key,i,fallback)=>params[key]??fallback,getNode:()=>({name:'Generation',type:'test',typeVersion:2,parameters:params}),continueOnFail:()=>keepGoing,helpers:{httpRequestWithAuthentication:async(credential,options)=>{calls.push({credential,options});if(!responses.length)throw Error('Unexpected HTTP');const r=responses.shift();if(r instanceof Error)throw r;return r;}}};}
 const examples={
  'seedance-2.5':{prompt:'A blue cup',duration:4},
  'seedance-2.5-video-extend':{videoUrls:'https://example.com/source.mp4',duration:4},
@@ -16,15 +16,16 @@ const examples={
  'bytedance-video-enhance':{videoUrl:'https://example.com/source.mp4',fps:30},
 };
 for(const [model,input] of Object.entries(examples))test(model+' submits once with OAuth and returns complete result and all files',async()=>{
- const c=context({operation:'modelVideo',authentication:'oAuth2',videoModel:model,[videoParametersKey(model)]:input},[accepted,done]);const out=await node.execute.call(c);
+ const c=context({operation:'modelVideo',authentication:'oAuth2',videoModel:model,[videoParametersKey(model)]:{...input}},[accepted,done]);const out=await node.execute.call(c);
  a.equal(c.calls.length,2);a.ok(c.calls.every(c=>c.credential==='picsartOAuth2Api'));a.equal(c.calls[0].options.body.params.model,model);
  a.deepEqual(c.calls[0].options.body.params.params,prepareVideoParams(model,input));a.equal(out[0][0].json.completed,true);a.deepEqual(out[0][0].json.items,items);a.deepEqual(out[0][0].json.api_response,done);a.equal(out[0][0].pairedItem.item,0);
  if(model.startsWith('seedance')){a.equal(c.calls[0].options.body.params.params.resolution,'480p');a.equal(c.calls[0].options.body.params.params.draft,true);a.ok(c.calls[0].options.body.params.options.drive);}
 });
 for(const [model,input] of Object.entries(examples))test(model+' resolves native model-specific collection without leaking retained inputs',()=>{
- const params={resource:'video',operation:'modelVideo',authentication:'oAuth2',videoModel:model,[videoParametersKey(model)]:input,[videoParametersKey('stale-model')]:{prompt:'stale'}};
+ const params={resource:'video',operation:'modelVideo',authentication:'oAuth2',videoModel:model,[videoParametersKey(model)]:{...input},[videoParametersKey('stale-model')]:{prompt:'stale'}};
+ const expected={...input};for(const [k,spec] of Object.entries(videoSchemas[model]))if(spec.required){params[videoRequiredKey(model,k)]=input[k];delete params[videoParametersKey(model)][k];delete expected[k];}
  const resolved=NodeHelpers.getNodeParameters(node.description.properties,params,true,false,{name:'Generation',type:'test',typeVersion:2,parameters:params});
- a.deepEqual(resolved[videoParametersKey(model)],input);a.equal(resolved[videoParametersKey('stale-model')],undefined);
+ a.deepEqual(resolved[videoParametersKey(model)],expected);a.equal(resolved[videoParametersKey('stale-model')],undefined);
 });
 test('saved task recovery only performs GET and returns completed media',async()=>{
  const c=context({authentication:'oAuth2',videoModelTaskId:'saved'},[done]);const out=[];await executeModelVideo(c,0,out,true);a.equal(c.calls.length,1);a.equal(c.calls[0].options.method,'GET');a.equal(out[0].json.url,items[0].url);
@@ -58,7 +59,7 @@ for(const [model,input] of [
  ['seedance-2.5',{omniReferenceTaskType:'edit',videoUrls:['https://example.com/v.mp4'],aspectRatio:'adaptive',duration:5}],
  ['bytedance-video-enhance',{}],['wan-3.0-video',{seed:1.5}],['wan-3.0-video',{generateAudio:'false'}],
 ])test('invalid model mapping rejected before submission '+model+JSON.stringify(input).slice(0,50),async()=>{
- const c=context({authentication:'oAuth2',videoModel:model,[videoParametersKey(model)]:input});await a.rejects(executeModelVideo(c,0,[]));a.equal(c.calls.length,0);
+ const c=context({authentication:'oAuth2',videoModel:model,[videoParametersKey(model)]:{...input}});await a.rejects(executeModelVideo(c,0,[]));a.equal(c.calls.length,0);
 });
 test('explicit final parameters and ordered media are preserved',()=>{
  const p={draft:false,resolution:'4k',duration:30,imageUrls:['https://example.com/2.png','https://example.com/1.png'],generateAudio:false};a.deepEqual(prepareVideoParams('seedance-2.5',p),p);
@@ -76,4 +77,16 @@ test('unified video operations are selectable in both node versions and defaults
  }
  a.equal(selectors.find(p=>p.displayOptions?.show?.resource?.includes('video')).default,'Generate Video from Prompt');
  a.equal(selectors.find(p=>p.displayOptions?.show?.['@version']?.includes(1)).default,'text2Image');
+});
+test('native workflow validation scopes required sources to the selected model only',()=>{
+ for(const parameters of [
+  {resource:'video',operation:'modelVideoResult',authentication:'oAuth2',videoModelTaskId:'saved'},
+  {resource:'video',operation:'modelVideo',authentication:'oAuth2',videoModel:'seedance-2.5'},
+  {resource:'video',operation:'modelVideo',authentication:'oAuth2',videoModel:'bytedance-video-enhance',[videoRequiredKey('bytedance-video-enhance','videoUrl')]:'https://example.com/v.mp4'},
+ ]){
+  const n={id:'test',name:'Test',type:'test',typeVersion:2,position:[0,0],parameters};
+  a.equal(NodeHelpers.getNodeParametersIssues(node.description.properties,n,node.description),null);
+ }
+ const n={id:'missing',name:'Missing',type:'test',typeVersion:2,position:[0,0],parameters:{resource:'video',operation:'modelVideo',authentication:'oAuth2',videoModel:'bytedance-video-enhance'}};
+ a.ok(NodeHelpers.getNodeParametersIssues(node.description.properties,n,node.description));
 });

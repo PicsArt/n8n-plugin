@@ -18,6 +18,8 @@ export const videoSchemas = schemaData as Record<string, Record<string, Spec>>;
 const base = 'https://api.picsart.com/workflows/v1/models';
 export const videoParametersKey = (model: string) =>
 	'videoParameters_' + model.replace(/[^a-zA-Z0-9]/g, '_');
+export const videoRequiredKey = (model: string, name: string) =>
+	videoParametersKey(model) + '_' + name;
 function inputField(name: string, spec: Spec): INodeProperties {
 	const field: INodeProperties = {
 		displayName:
@@ -71,6 +73,15 @@ export const unifiedVideoProperties: INodeProperties[] = [
 		description: 'Maximum result requests, separated by two seconds after the first check',
 		displayOptions: { show: { operation: ['modelVideo', 'modelVideoResult'] } },
 	},
+	...Object.entries(videoSchemas).flatMap(([model, schema]) =>
+		Object.entries(schema)
+			.filter(([, spec]) => spec.required)
+			.map(([name, spec]): INodeProperties => ({
+				...inputField(name, spec),
+				name: videoRequiredKey(model, name),
+				displayOptions: { show: { operation: ['modelVideo'], videoModel: [model] } },
+			})),
+	),
 	...Object.entries(videoSchemas).map(([model, schema]): INodeProperties => ({
 		displayName: 'Model Parameters',
 		name: videoParametersKey(model),
@@ -78,20 +89,22 @@ export const unifiedVideoProperties: INodeProperties[] = [
 		placeholder: 'Add Parameter',
 		default: {},
 		displayOptions: { show: { operation: ['modelVideo'], videoModel: [model] } },
-		options: Object.entries(schema).map(([name, spec]) => {
-			const field = inputField(name, spec);
-			if (model.startsWith('seedance-2.5')) {
-				if (name === 'resolution') field.default = '480p';
-				if (name === 'draft') field.default = true;
-				if (name === 'colorDepth') {
-					field.type = 'string';
-					delete field.options;
-					field.default = '';
-					field.description = 'Optional output color depth; leave empty to use the model default';
+		options: Object.entries(schema)
+			.filter(([, spec]) => !spec.required)
+			.map(([name, spec]) => {
+				const field = inputField(name, spec);
+				if (model.startsWith('seedance-2.5')) {
+					if (name === 'resolution') field.default = '480p';
+					if (name === 'draft') field.default = true;
+					if (name === 'colorDepth') {
+						field.type = 'string';
+						delete field.options;
+						field.default = '';
+						field.description = 'Optional output color depth; leave empty to use the model default';
+					}
 				}
-			}
-			return field;
-		}),
+				return field;
+			}),
 	})),
 ];
 function https(value: unknown): string {
@@ -251,10 +264,19 @@ export async function executeModelVideo(
 		if (recover) id = taskId(context.getNodeParameter('videoModelTaskId', itemIndex));
 		else {
 			const model = context.getNodeParameter('videoModel', itemIndex) as string;
-			const params = prepareVideoParams(
-				model,
-				context.getNodeParameter(videoParametersKey(model), itemIndex, {}),
-			);
+			const raw = context.getNodeParameter(videoParametersKey(model), itemIndex, {}) as Record<
+				string,
+				unknown
+			>;
+			if (!raw || typeof raw !== 'object' || Array.isArray(raw))
+				throw new ApplicationError('Model parameters must be an object.');
+			const mapped = { ...raw };
+			if (Object.prototype.hasOwnProperty.call(videoSchemas, model))
+				for (const [name, spec] of Object.entries(videoSchemas[model])) {
+					if (spec.required)
+						mapped[name] = context.getNodeParameter(videoRequiredKey(model, name), itemIndex, '');
+				}
+			const params = prepareVideoParams(model, mapped);
 			const command: Record<string, unknown> = { model, params };
 			if (params.draft === true)
 				command.options = {
