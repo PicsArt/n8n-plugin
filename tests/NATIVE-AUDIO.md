@@ -72,3 +72,7 @@ credential is exported only inside that container to assert that both rotated
 tokens and expiry were persisted; no real credentials are accessed or exported.
 The evidence records the request sequence and persistence boolean. This tests
 native refresh plumbing, not Picsart's live issuer, consent or client registration.
+
+## Legacy generation delivery failure
+
+`scripts/validate-native-legacy-recovery.py --archive PATH --output PATH` imports and executes five inactive legacy generation workflows (speech, sound, text-to-video, image-to-video and prompt image editing) in a disposable network-disabled n8n container. Only synthetic OAuth credentials are used. The mock service accepts one submission, returns completed media on one result GET, then returns503 for the credential-free media download. Each native workflow must fail with its accepted task ID and recovery warning, without a success output or duplicate submission. This checks native error wrapping and unauthenticated media delivery, not live provider behavior. Binary-storage failures remain unit-test coverage.
