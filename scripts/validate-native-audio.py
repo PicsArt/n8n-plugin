@@ -2,6 +2,8 @@
 import argparse, hashlib, json, pathlib, subprocess, tempfile, uuid
 
 parser=argparse.ArgumentParser()
+parser.add_argument('--media',choices=['audio','video'],default='audio',help='Packaged node family to execute')
+parser.add_argument('--poll-checks',type=int,default=300,help='Video polling limit; audio retains its production limit of300')
 parser.add_argument('--case',choices=['completed','mismatched','failed','missing-media','service-unavailable','pending-expiry'],default='completed')
 parser.add_argument('--stop-on-error',action='store_true',help='Assert native execution fails while preserving the accepted task')
 parser.add_argument('--archive',type=pathlib.Path,required=True,help='Candidate npm tarball to test')
@@ -9,12 +11,18 @@ parser.add_argument('--image',default='picsart-n8n-oauth-security-review:latest'
 parser.add_argument('--output',type=pathlib.Path,required=True,help='Evidence JSON output path')
 args=parser.parse_args()
 case=args.case
+is_video=args.media=='video'
+if not 2 <= args.poll_checks <= 300: parser.error('--poll-checks must be2..300')
+if not is_video and args.poll_checks!=300: parser.error('Audio fixture retains its fixed300-check limit')
 if args.stop_on_error and case=='completed': parser.error('--stop-on-error requires a failure case')
 
 archive=args.archive.resolve(strict=True)
 image=args.image
 name='picsart-completion-'+uuid.uuid4().hex[:8]
 fixture={'status':'success','response':{'id':'synthetic-audio-task','status':'COMPLETED','result':{'url':'https://fixture.invalid/audio.mp3','items':[{'url':'https://fixture.invalid/audio.mp3','metadata':{'fixture':True}}],'model':'elevenlabs-music-v2'},'usage':{'credits':0},'futureField':{'preserve':True}}}
+if is_video:
+    fixture['response']['id']='synthetic-video-task'
+    fixture['response']['result']={'url':'https://fixture.invalid/video.mp4','items':[{'url':'https://fixture.invalid/video.mp4','metadata':{'fixture':True,'draftTask':{'id':'synthetic-drive-file'}}}],'model':'seedance-2.5'}
 live={'url':fixture['response']['result']['url'],'urls':[fixture['response']['result']['url']]}
 task=fixture['response']['id']
 if case=='mismatched': fixture['response']['id']='different-task'
@@ -59,6 +67,8 @@ https.request=function(options,callback){
 '''
 nodes=[dict(id='start',name='Start',type='n8n-nodes-base.manualTrigger',typeVersion=1,position=[0,0],parameters={}),dict(id='audio',name='Music',type='@picsart/n8n-nodes-picsart-creative-apis.picsartAudio',typeVersion=1,position=[300,0],parameters={'operation':'generate_music','model':'elevenlabs-music-v2','prompt':'Isolated completion fixture','advanced':{'duration':10,'isInstrumental':True}},credentials={'picsartOAuth2Api':{'id':'SyntheticOnly','name':'Synthetic only'}})]
 workflow=dict(id='AudioCompletionDec10',name='Isolated recorded audio completion',active=False,nodes=nodes,connections={'Start':{'main':[[{'node':'Music','type':'main','index':0}]]}},settings={'executionOrder':'v1'})
+if is_video:
+    nodes[1].update(type='@picsart/n8n-nodes-picsart-creative-apis.picsartGeneration',typeVersion=2,parameters={'resource':'video','operation':'modelVideo','authentication':'oAuth2','videoModel':'seedance-2.5','videoModelPolls':args.poll_checks,'videoParameters_seedance_2_5':{'prompt':'Isolated completion fixture','duration':4,'draft':True,'resolution':'480p','generateAudio':False}})
 if case!='completed' and not args.stop_on_error: nodes[1]['continueOnFail']=True
 with tempfile.TemporaryDirectory(prefix='picsart-audio-completion-') as temp:
     t=pathlib.Path(temp)
@@ -83,7 +93,7 @@ with tempfile.TemporaryDirectory(prefix='picsart-audio-completion-') as temp:
             assert execution.returncode != 0 and result['status']=='error'
             error=result['data']['resultData']['error']
             assert task in error['description']
-            assert 'Do not automatically resubmit' in error['description']
+            assert 'do not automatically resubmit' in error['description'].lower()
             assert 'retry automatically' not in error['message']
             assert error['context']['itemIndex']==0
             assert 'data' not in result['data']['resultData']['runData']['Music'][0]
@@ -106,19 +116,29 @@ with tempfile.TemporaryDirectory(prefix='picsart-audio-completion-') as temp:
                 if case=='service-unavailable':
                     assert 'retry automatically' not in o['error'],o
                     assert 'retrieve the saved task' in o['error'],o
-                assert 'Do not automatically resubmit' in o['recovery']
+                assert 'do not automatically resubmit' in o['recovery'].lower()
             assert item['pairedItem']=={'item':0}
         requests=[json.loads(line) for line in run('exec',name,'cat','/tmp/requests.jsonl').splitlines()]
-        expected_gets=300 if case=='pending-expiry' else 2
+        expected_gets=(args.poll_checks if is_video else 300) if case=='pending-expiry' else 2
         assert [r['method'] for r in requests]==['POST']+['GET']*expected_gets,requests
         if case=='pending-expiry':
-            assert requests[-1]['time']-requests[1]['time']>=598000
+            assert requests[-1]['time']-requests[1]['time']>=(expected_gets-1)*2000
             assert all(b['time']-a['time']>=1900 for a,b in zip(requests[1:-1],requests[2:]))
         assert all(r['oauth'] and r['platform']=='api' and r['touchpoint']=='sdk' for r in requests)
         assert requests[2]['time']-requests[1]['time']>=1900
-        assert requests[0]['body']=={'params':{'model':'elevenlabs-music-v2','params':{'duration':10,'isInstrumental':True,'prompt':'Isolated completion fixture'}}}
+        if is_video:
+            command=requests[0]['body']['params']
+            assert command['model']=='seedance-2.5'
+            assert command['params']==nodes[1]['parameters']['videoParameters_seedance_2_5']
+            drive=command['options']['drive']
+            assert drive['name']=='Picsart video draft.mp4' and drive['attributes']['model']=='seedance-2.5'
+            assert json.loads(drive['attributes']['aiSDKPayload'])==command['params']
+        else:
+            assert requests[0]['body']=={'params':{'model':'elevenlabs-music-v2','params':{'duration':10,'isInstrumental':True,'prompt':'Isolated completion fixture'}}}
         evidence={'package_sha256':hashlib.sha256(archive.read_bytes()).hexdigest(),'image_id':run('image','inspect',image,'--format','{{.Id}}').strip(),'n8n_version':run('exec',name,'n8n','--version').strip(),'network':'none','active':False,'credentials':'synthetic only','requests':requests,'output':o,'pairedItem':item.get('pairedItem'),'stop_on_error':args.stop_on_error,'execution_exit_code':execution.returncode,'credits_spent':0,'scope':'Native packaged-node import/execution with intercepted loopback HTTP and synthetic fixture; not live OAuth or provider execution'}
         evidence['case']=case
+        evidence['media']=args.media
+        evidence['poll_checks']=args.poll_checks if is_video else 300
         args.output.parent.mkdir(parents=True,exist_ok=True)
         args.output.write_text(json.dumps(evidence,indent=2)+'\n')
         print(json.dumps({'passed':True,'case':case,'requests':len(requests),'poll_delay_ms':requests[2]['time']-requests[1]['time'],'task_id':task,'completed':o['completed'],'credits_spent':0}))

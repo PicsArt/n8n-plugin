@@ -29,3 +29,15 @@ Add `--stop-on-error` to a failure case to validate the default workflow failure
 Use `--case pending-expiry` to exercise the unmodified production limit of 300 result reads with the real two-second polling delay. Allow about ten minutes; the harness grants the execution twelve minutes and the disposable container fifteen minutes. It does not shorten the node's timeout, replace its timer, or access the network.
 
 The fixture remains IN_PROGRESS throughout. Assertions require exactly one POST and 300 GETs, at least 598 seconds between first and last result reads, at least 1.9 seconds between each pair of reads, no final media output, and a preserved task ID with explicit recovery instructions. The command exits only after the native execution has returned and these assertions pass. This proves polling-limit exhaustion against a synthetic service, not provider-side task retention or expiry.
+
+## Unified video operations
+
+The same isolated transport harness supports `--media video`. It executes the packaged PicsartGeneration `modelVideo` operation with Seedance2.5 parameters, OAuth,480p/draft=true and a synthetic completion URL. It checks the draft Drive options, request mapping, full-envelope/metadata preservation and completed media outputs. The package itself remains unmodified.
+
+```sh
+python3 scripts/validate-native-audio.py --media video --case completed --archive /absolute/path/candidate.tgz --output /tmp/video-completed.json
+python3 scripts/validate-native-audio.py --media video --case service-unavailable --stop-on-error --archive /absolute/path/candidate.tgz --output /tmp/video-service-unavailable.json
+python3 scripts/validate-native-audio.py --media video --case pending-expiry --poll-checks 2 --archive /absolute/path/candidate.tgz --output /tmp/video-expiry.json
+```
+
+`--poll-checks` exercises the new video's supported user-selected limit without patching the node. A two-check run proves that configured limit, not exhaustion of the default300-check limit. Audio still uses its fixed300-check production limit; the harness rejects a different value for audio. Video failures and task-ID mismatch are synthetic fixtures. These checks do not prove live generation, token refresh or provider availability.
