@@ -270,3 +270,11 @@ for(const keepGoing of [false,true]) test('ambiguous audio submission retains pr
 test('audio validation failures do not claim a submission occurred',async()=>{
  const ctx=context([{operation:'generate_sound_effects',model:'elevenlabs-sfx',prompt:' '}],[],true);const [[out]]=await node.execute.call(ctx);assert.equal(ctx.calls.length,0);assert.equal(out.json.submission_status,undefined);assert.equal(out.json.recovery,undefined);
 });
+for(const [operation,model,input,fields] of [
+ ['text_to_speech','qwen-audio-3.1-tts-next',{prompt:'Hello'},{seed:0.5}],
+ ['generate_voiceover','qwen-audio-3.1-tts-flash',{prompt:'Hello'},{seed:0.5}],
+ ['generate_sound_effects','mirelo-sfx-2.0-text-to-audio',{prompt:'Tap'},{duration:1.5,bitrateKbps:32.5,seed:0.5}],
+ ['generate_audio_from_video','mirelo-sfx-2.0-video-to-audio',{videoUrl:'https://example.com/v.mp4'},{duration:1.5,bitrateKbps:32.5,seed:0.5}],
+])for(const [key,value] of Object.entries(fields))test(model+' rejects fractional '+key+' before HTTP',async()=>{
+ const ctx=context([{operation,model,...input,advanced:{[key]:value}}],[]);await assert.rejects(node.execute.call(ctx),/Invalid range/);assert.equal(ctx.calls.length,0);
+});

@@ -26,6 +26,7 @@ type Field = {
 	min?: number;
 	max?: number;
 	maxLength?: number;
+	step?: number;
 };
 const schemas = registry.schemas as Record<string, Record<string, Field>>;
 const seedModes = seedAudio15 as Record<string, { mode: string; schema: Record<string, Field> }>;
@@ -781,7 +782,8 @@ export class PicsartAudio implements INodeType {
 							typeof value === 'number' &&
 							(!Number.isFinite(value) ||
 								value < (spec.min ?? -Infinity) ||
-								value > (spec.max ?? Infinity))
+								value > (spec.max ?? Infinity) ||
+								(spec.step === 1 && !Number.isInteger(value)))
 						)
 							throw new ApplicationError('Invalid range for ' + key);
 					}
