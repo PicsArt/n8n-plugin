@@ -1,5 +1,7 @@
 import type {
 	IExecuteFunctions,
+	ILoadOptionsFunctions,
+	INodePropertyOptions,
 	INodeExecutionData,
 	INodeProperties,
 	INodeType,
@@ -8,6 +10,7 @@ import type {
 } from 'n8n-workflow';
 import { ApplicationError, NodeOperationError } from 'n8n-workflow';
 import registry from './registry.json';
+import { speechCatalogs, speechVoices } from './speechVoices';
 import { waitBeforeGenerationPoll } from '../PicsartGeneration/execute/pollDelay';
 
 type Field = {
@@ -23,7 +26,7 @@ type Field = {
 const schemas = registry.schemas as Record<string, Record<string, Field>>;
 const groups = registry.groups as Record<string, { label: string; models: string[] }>;
 const baseUrl = 'https://api.picsart.com/workflows/v1/models';
-function field(key: string, spec: Field): INodeProperties {
+function field(key: string, spec: Field, model?: string): INodeProperties {
 	const value: INodeProperties = {
 		displayName: spec.label || key.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase()),
 		name: key,
@@ -42,6 +45,11 @@ function field(key: string, spec: Field): INodeProperties {
 		value.description = spec.max
 			? `Accessible HTTPS media URLs, 1 per line, up to ${spec.max}`
 			: 'An accessible HTTPS media URL';
+	if (key === 'voiceId' && model && speechCatalogs[model]) {
+		value.type = 'options';
+		value.typeOptions = { loadOptionsMethod: 'getSpeechVoices', loadOptionsDependsOn: ['model'] };
+		value.description = 'Choose a voice from the list, or specify an ID using an expression';
+	}
 	return value;
 }
 const properties: INodeProperties[] = [
@@ -515,7 +523,7 @@ for (const [model, schema] of Object.entries(schemas)) {
 	const operations = Object.keys(groups).filter((k) => groups[k].models.includes(model));
 	const advanced: INodeProperties[] = [];
 	for (const [key, spec] of Object.entries(schema)) {
-		const f = field(key, spec);
+		const f = field(key, spec, model);
 		if (key === 'prompt' || spec.required) {
 			f.required = true;
 			f.displayOptions = { show: { model: [model], operation: operations } };
@@ -605,6 +613,19 @@ export class PicsartAudio implements INodeType {
 		outputs: ['main' as NodeConnectionType],
 		credentials: [{ name: 'picsartOAuth2Api', required: true }],
 		properties,
+	};
+	methods = {
+		loadOptions: {
+			async getSpeechVoices(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
+				const model = String(this.getCurrentNodeParameter('model'));
+				const choices = await speechVoices(
+					async (options) =>
+						this.helpers.httpRequestWithAuthentication.call(this, 'picsartOAuth2Api', options),
+					model,
+				);
+				return choices.map((choice) => ({ name: choice.label, value: choice.value }));
+			},
+		},
 	};
 	async execute(this: IExecuteFunctions): Promise<INodeExecutionData[][]> {
 		const outputs: INodeExecutionData[] = [];
