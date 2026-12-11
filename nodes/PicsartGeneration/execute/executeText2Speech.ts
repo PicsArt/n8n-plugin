@@ -39,6 +39,7 @@ export async function executeText2Speech(
 		body.voice = voice;
 	}
 
+	let inferenceId = '';
 	try {
 		const submitResponse = await context.helpers.httpRequestWithAuthentication.call(context, picsartCredentialType(context), {
 			method: 'POST',
@@ -50,7 +51,7 @@ export async function executeText2Speech(
 			body,
 		});
 
-		const inferenceId = submitResponse.inference_id || submitResponse.id || submitResponse.transactionId;
+		inferenceId = submitResponse.inference_id || submitResponse.id || submitResponse.transactionId;
 		if (!inferenceId) {
 			throw new NodeOperationError(
 				context.getNode(),
@@ -83,6 +84,6 @@ export async function executeText2Speech(
 			pairedItem: itemIndex,
 		});
 	} catch (error: any) {
-		handleApiError(context, error, itemIndex);
+		handleApiError(context, error, itemIndex, inferenceId ? [inferenceId] : []);
 	}
 }
