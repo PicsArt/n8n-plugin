@@ -1,3 +1,4 @@
+import { picsartCredentialType } from '../../authentication';
 import type { IExecuteFunctions, INodeExecutionData } from 'n8n-workflow';
 import { NodeOperationError } from 'n8n-workflow';
 import { buildMultipartFormData } from './utils';
@@ -80,8 +81,9 @@ export async function executeImage2Video(
 	}
 	const { body, contentType } = buildMultipartFormData(formFields);
 
+	let inferenceId: string | undefined;
 	try {
-		const submitResponse = await context.helpers.httpRequestWithAuthentication.call(context, 'picsartApi', {
+		const submitResponse = await context.helpers.httpRequestWithAuthentication.call(context, picsartCredentialType(context), {
 			method: 'POST',
 			url: IMAGE2VIDEO_SUBMIT_URL,
 			headers: {
@@ -90,7 +92,7 @@ export async function executeImage2Video(
 			},
 			body,
 		});
-		const inferenceId = submitResponse.inference_id || submitResponse.id || submitResponse.transactionId;
+		inferenceId = submitResponse.inference_id || submitResponse.id || submitResponse.transactionId;
 		if (!inferenceId) {
 			throw new NodeOperationError(
 				context.getNode(),
@@ -126,6 +128,6 @@ export async function executeImage2Video(
 			pairedItem: itemIndex,
 		});
 	} catch (error: any) {
-		handleApiError(context, error, itemIndex);
+		handleApiError(context, error, itemIndex, inferenceId ? [inferenceId] : []);
 	}
 }

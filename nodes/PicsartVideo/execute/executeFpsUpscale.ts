@@ -1,3 +1,6 @@
+import { submissionResult } from './submissionResult';
+import { NodeApiError, type JsonObject } from 'n8n-workflow';
+import { picsartCredentialType } from '../../authentication';
 import type { IExecuteFunctions, INodeExecutionData } from 'n8n-workflow';
 import { NodeOperationError } from 'n8n-workflow';
 import { handleApiError } from './errorHandler';
@@ -30,12 +33,13 @@ export async function executeFpsUpscale(
 		);
 	}
 
+	let transactionId: string | null = null;
 	try {
 		const body = { video_url: videoUrl };
 
-		const response = await context.helpers.httpRequestWithAuthentication.call(
+		const submitted = await context.helpers.httpRequestWithAuthentication.call(
 			context,
-			'picsartApi',
+			picsartCredentialType(context),
 			{
 				method: 'POST',
 				url: FPS_UPSCALE_API_URL,
@@ -46,9 +50,11 @@ export async function executeFpsUpscale(
 				body,
 			},
 		);
+		transactionId = submitted.transaction_id ?? submitted.inference_id ?? submitted.id ?? submitted.job_id ?? null;
+		const response = submissionResult(submitted);
+		let result: VideoApiResult = response;
 
 		let resultVideoUrl: string | null = null;
-		let transactionId: string | null = null;
 
 		if (response.data?.url) {
 			resultVideoUrl = response.data.url;
@@ -61,19 +67,19 @@ export async function executeFpsUpscale(
 				response.inference_id ||
 				response.id ||
 				response.job_id ||
-				response.transaction_id;
+				response.transaction_id || null;
 		}
 
 		if (transactionId && !resultVideoUrl) {
 			let pollAttempts = 0;
-			let result: VideoApiResult = response as VideoApiResult;
+
 
 			while (pollAttempts < maxPollAttempts) {
 				await waitBeforeVideoPoll(pollAttempts);
 				try {
 					result = await context.helpers.httpRequestWithAuthentication.call(
 						context,
-						'picsartApi',
+						picsartCredentialType(context),
 						{
 							method: 'GET',
 							url: `${VIDEO_RESULT_URL}/${transactionId}`,
@@ -86,7 +92,7 @@ export async function executeFpsUpscale(
 						pollAttempts++;
 						continue;
 					}
-					throw err;
+					throw new NodeApiError(context.getNode(), err as JsonObject, { itemIndex });
 				}
 
 				if (result.status === 'completed' || result.status === 'success') {
@@ -135,12 +141,13 @@ export async function executeFpsUpscale(
 				),
 			},
 			json: {
+				api_response: { ...result },
 				videoUrl: resultVideoUrl,
 				video_url: videoUrl,
 				...(transactionId && { transactionId }),
 			},
 		});
 	} catch (error: unknown) {
-		handleApiError(context, error, itemIndex);
+		handleApiError(context, error, itemIndex, transactionId);
 	}
 }

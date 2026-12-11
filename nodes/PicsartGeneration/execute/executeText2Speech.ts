@@ -1,3 +1,4 @@
+import { picsartCredentialType } from '../../authentication';
 import type { IExecuteFunctions, INodeExecutionData } from 'n8n-workflow';
 import { NodeOperationError } from 'n8n-workflow';
 import { handleApiError } from './errorHandler';
@@ -38,8 +39,9 @@ export async function executeText2Speech(
 		body.voice = voice;
 	}
 
+	let inferenceId = '';
 	try {
-		const submitResponse = await context.helpers.httpRequestWithAuthentication.call(context, 'picsartApi', {
+		const submitResponse = await context.helpers.httpRequestWithAuthentication.call(context, picsartCredentialType(context), {
 			method: 'POST',
 			url: TEXT2SPEECH_SUBMIT_URL,
 			headers: {
@@ -49,7 +51,7 @@ export async function executeText2Speech(
 			body,
 		});
 
-		const inferenceId = submitResponse.inference_id || submitResponse.id || submitResponse.transactionId;
+		inferenceId = submitResponse.inference_id || submitResponse.id || submitResponse.transactionId;
 		if (!inferenceId) {
 			throw new NodeOperationError(
 				context.getNode(),
@@ -82,6 +84,6 @@ export async function executeText2Speech(
 			pairedItem: itemIndex,
 		});
 	} catch (error: any) {
-		handleApiError(context, error, itemIndex);
+		handleApiError(context, error, itemIndex, inferenceId ? [inferenceId] : []);
 	}
 }

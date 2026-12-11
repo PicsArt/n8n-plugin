@@ -1,0 +1,371 @@
+{
+  "generate_voiceover": {
+    "mode": "text-to-audio",
+    "schema": {
+      "mode": {
+        "type": "string",
+        "enum": [
+          "text-to-audio"
+        ],
+        "default": "text-to-audio"
+      },
+      "prompt": {
+        "type": "string",
+        "label": "Prompt",
+        "required": true
+      },
+      "audioUrls": {
+        "type": "file",
+        "required": false,
+        "label": "Reference Voices",
+        "accept": "audio",
+        "max": 6
+      },
+      "imageUrls": {
+        "type": "file",
+        "required": false,
+        "label": "Reference Image",
+        "accept": "image",
+        "max": 1
+      },
+      "speechRate": {
+        "type": "number",
+        "min": -50,
+        "max": 100,
+        "default": 0,
+        "required": false
+      },
+      "loudnessRate": {
+        "type": "number",
+        "min": -50,
+        "max": 100,
+        "default": 0,
+        "required": false
+      },
+      "pitchRate": {
+        "type": "number",
+        "min": -12,
+        "max": 12,
+        "default": 0,
+        "required": false
+      },
+      "format": {
+        "type": "string",
+        "enum": [
+          "wav",
+          "mp3",
+          "pcm",
+          "ogg_opus"
+        ],
+        "default": "wav",
+        "required": false
+      },
+      "sampleRate": {
+        "type": "number",
+        "enum": [
+          8000,
+          16000,
+          24000,
+          32000,
+          44100,
+          48000
+        ],
+        "default": 44100,
+        "required": false
+      }
+    }
+  },
+  "text_to_speech": {
+    "mode": "text-to-audio",
+    "schema": {
+      "mode": {
+        "type": "string",
+        "enum": [
+          "text-to-audio"
+        ],
+        "default": "text-to-audio"
+      },
+      "prompt": {
+        "type": "string",
+        "label": "Prompt",
+        "required": true
+      },
+      "audioUrls": {
+        "type": "file",
+        "required": false,
+        "label": "Reference Voices",
+        "accept": "audio",
+        "max": 6
+      },
+      "imageUrls": {
+        "type": "file",
+        "required": false,
+        "label": "Reference Image",
+        "accept": "image",
+        "max": 1
+      },
+      "speechRate": {
+        "type": "number",
+        "min": -50,
+        "max": 100,
+        "default": 0,
+        "required": false
+      },
+      "loudnessRate": {
+        "type": "number",
+        "min": -50,
+        "max": 100,
+        "default": 0,
+        "required": false
+      },
+      "pitchRate": {
+        "type": "number",
+        "min": -12,
+        "max": 12,
+        "default": 0,
+        "required": false
+      },
+      "format": {
+        "type": "string",
+        "enum": [
+          "wav",
+          "mp3",
+          "pcm",
+          "ogg_opus"
+        ],
+        "default": "wav",
+        "required": false
+      },
+      "sampleRate": {
+        "type": "number",
+        "enum": [
+          8000,
+          16000,
+          24000,
+          32000,
+          44100,
+          48000
+        ],
+        "default": 44100,
+        "required": false
+      }
+    }
+  },
+  "generate_audio_from_video": {
+    "mode": "video-dubbing",
+    "schema": {
+      "mode": {
+        "type": "string",
+        "enum": [
+          "video-dubbing"
+        ],
+        "default": "video-dubbing"
+      },
+      "prompt": {
+        "type": "string",
+        "label": "Prompt",
+        "required": true
+      },
+      "videoUrl": {
+        "type": "file",
+        "required": true,
+        "label": "Video",
+        "accept": "video"
+      },
+      "audioUrls": {
+        "type": "file",
+        "required": false,
+        "label": "Reference Voices",
+        "accept": "audio",
+        "max": 6
+      },
+      "speechRate": {
+        "type": "number",
+        "min": -50,
+        "max": 100,
+        "default": 0,
+        "required": false
+      },
+      "loudnessRate": {
+        "type": "number",
+        "min": -50,
+        "max": 100,
+        "default": 0,
+        "required": false
+      },
+      "pitchRate": {
+        "type": "number",
+        "min": -12,
+        "max": 12,
+        "default": 0,
+        "required": false
+      },
+      "format": {
+        "type": "string",
+        "enum": [
+          "wav",
+          "mp3",
+          "pcm",
+          "ogg_opus"
+        ],
+        "default": "wav",
+        "required": false
+      },
+      "sampleRate": {
+        "type": "number",
+        "enum": [
+          8000,
+          16000,
+          24000,
+          32000,
+          44100,
+          48000
+        ],
+        "default": 44100,
+        "required": false
+      }
+    }
+  },
+  "dub_audio": {
+    "mode": "video-translation",
+    "schema": {
+      "mode": {
+        "type": "string",
+        "enum": [
+          "video-translation"
+        ],
+        "default": "video-translation"
+      },
+      "videoUrl": {
+        "type": "file",
+        "required": true,
+        "label": "Video",
+        "accept": "video"
+      },
+      "targetLanguage": {
+        "type": "string",
+        "enum": [
+          "en",
+          "zh",
+          "ja",
+          "ko",
+          "de",
+          "fr",
+          "pt-BR",
+          "th",
+          "id",
+          "vi",
+          "ms",
+          "fil",
+          "it",
+          "ru",
+          "nl",
+          "pl",
+          "tr",
+          "sv",
+          "es-ES",
+          "es-MX",
+          "ar",
+          "pt-PT",
+          "fi",
+          "da",
+          "no",
+          "cs",
+          "hu",
+          "el",
+          "ro",
+          "hi"
+        ],
+        "default": "en",
+        "required": false
+      },
+      "includeVideoAndSubtitles": {
+        "type": "boolean",
+        "default": true,
+        "required": false
+      },
+      "dialogueEnhancement": {
+        "type": "string",
+        "enum": [
+          "off",
+          "low",
+          "medium",
+          "high"
+        ],
+        "default": "off",
+        "required": false
+      },
+      "format": {
+        "type": "string",
+        "enum": [
+          "wav",
+          "mp3",
+          "pcm",
+          "ogg_opus"
+        ],
+        "default": "wav",
+        "required": false
+      },
+      "sampleRate": {
+        "type": "number",
+        "enum": [
+          8000,
+          16000,
+          24000,
+          32000,
+          44100,
+          48000
+        ],
+        "default": 44100,
+        "required": false
+      }
+    }
+  },
+  "isolate_audio": {
+    "mode": "stem-separation",
+    "schema": {
+      "mode": {
+        "type": "string",
+        "enum": [
+          "stem-separation"
+        ],
+        "default": "stem-separation"
+      },
+      "prompt": {
+        "type": "string",
+        "label": "Prompt",
+        "required": true
+      },
+      "audioUrl": {
+        "type": "file",
+        "required": true,
+        "label": "Audio to Split",
+        "accept": "audio"
+      },
+      "format": {
+        "type": "string",
+        "enum": [
+          "wav",
+          "mp3",
+          "pcm",
+          "ogg_opus"
+        ],
+        "default": "wav",
+        "required": false
+      },
+      "sampleRate": {
+        "type": "number",
+        "enum": [
+          8000,
+          16000,
+          24000,
+          32000,
+          44100,
+          48000
+        ],
+        "default": 44100,
+        "required": false
+      }
+    }
+  }
+}
