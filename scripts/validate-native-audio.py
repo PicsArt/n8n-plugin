@@ -3,11 +3,13 @@ import argparse, hashlib, json, pathlib, subprocess, tempfile, uuid
 
 parser=argparse.ArgumentParser()
 parser.add_argument('--case',choices=['completed','mismatched','failed','missing-media','service-unavailable'],default='completed')
+parser.add_argument('--stop-on-error',action='store_true',help='Assert native execution fails while preserving the accepted task')
 parser.add_argument('--archive',type=pathlib.Path,required=True,help='Candidate npm tarball to test')
 parser.add_argument('--image',default='picsart-n8n-oauth-security-review:latest',help='Existing local image with n8n on PATH; no image installation performed')
 parser.add_argument('--output',type=pathlib.Path,required=True,help='Evidence JSON output path')
 args=parser.parse_args()
 case=args.case
+if args.stop_on_error and case=='completed': parser.error('--stop-on-error requires a failure case')
 
 archive=args.archive.resolve(strict=True)
 image=args.image
@@ -56,7 +58,7 @@ https.request=function(options,callback){
 '''
 nodes=[dict(id='start',name='Start',type='n8n-nodes-base.manualTrigger',typeVersion=1,position=[0,0],parameters={}),dict(id='audio',name='Music',type='@picsart/n8n-nodes-picsart-creative-apis.picsartAudio',typeVersion=1,position=[300,0],parameters={'operation':'generate_music','model':'elevenlabs-music-v2','prompt':'Isolated completion fixture','advanced':{'duration':10,'isInstrumental':True}},credentials={'picsartOAuth2Api':{'id':'SyntheticOnly','name':'Synthetic only'}})]
 workflow=dict(id='AudioCompletionDec10',name='Isolated recorded audio completion',active=False,nodes=nodes,connections={'Start':{'main':[[{'node':'Music','type':'main','index':0}]]}},settings={'executionOrder':'v1'})
-if case!='completed': nodes[1]['continueOnFail']=True
+if case!='completed' and not args.stop_on_error: nodes[1]['continueOnFail']=True
 with tempfile.TemporaryDirectory(prefix='picsart-audio-completion-') as temp:
     t=pathlib.Path(temp)
     (t/'workflow.json').write_text(json.dumps(workflow))
@@ -73,31 +75,44 @@ with tempfile.TemporaryDirectory(prefix='picsart-audio-completion-') as temp:
         for f in t.iterdir(): run('cp',str(f),name+':/tmp/'+f.name)
         run('exec',name,'n8n','import:credentials','--input=/tmp/credentials.json')
         run('exec',name,'n8n','import:workflow','--input=/tmp/workflow.json')
-        raw=run('exec','-e','NODE_OPTIONS=--require=/tmp/preload.cjs',name,'n8n','execute','--id=AudioCompletionDec10','--rawOutput')
+        execution=subprocess.run(['docker','exec','-e','NODE_OPTIONS=--require=/tmp/preload.cjs',name,'n8n','execute','--id=AudioCompletionDec10','--rawOutput'],capture_output=True,text=True,timeout=90)
+        raw=execution.stdout
         result=json.JSONDecoder().raw_decode(raw[raw.index('{\n  "data"'):])[0]
-        assert result['finished'] and result['status']=='success'
-        item=result['data']['resultData']['runData']['Music'][0]['data']['main'][0][0]
-        o=item['json']
-        assert o['task_id']==task
-        if case=='completed':
-            assert o['completed'] is True
-            assert o['api_response']==fixture and o['result']==fixture['response']['result']
-            assert o['url']==live['url'] and o['urls']==live['urls']
+        if args.stop_on_error:
+            assert execution.returncode != 0 and result['status']=='error'
+            error=result['data']['resultData']['error']
+            assert task in error['description']
+            assert 'Do not automatically resubmit' in error['description']
+            assert 'retry automatically' not in error['message']
+            assert error['context']['itemIndex']==0
+            assert 'data' not in result['data']['resultData']['runData']['Music'][0]
+            o={'task_id':task,'completed':False,'error':error['message'],'description':error['description'],'context':error['context']}
+            item={}
         else:
-            assert o['completed'] is False and 'url' not in o and 'urls' not in o
-            expected={'mismatched':'mismatched task ID','failed':'failed or returned an unknown status','missing-media':'contains no media','service-unavailable':'Service unavailable'}[case]
-            assert expected in o['error'],o
-            if case=='service-unavailable':
-                assert 'retry automatically' not in o['error'],o
-                assert 'retrieve the saved task' in o['error'],o
-            assert 'Do not automatically resubmit' in o['recovery']
-        assert item['pairedItem']=={'item':0}
+            if execution.returncode: raise RuntimeError(raw+'\n'+execution.stderr)
+            assert result['finished'] and result['status']=='success'
+            item=result['data']['resultData']['runData']['Music'][0]['data']['main'][0][0]
+            o=item['json']
+            assert o['task_id']==task
+            if case=='completed':
+                assert o['completed'] is True
+                assert o['api_response']==fixture and o['result']==fixture['response']['result']
+                assert o['url']==live['url'] and o['urls']==live['urls']
+            else:
+                assert o['completed'] is False and 'url' not in o and 'urls' not in o
+                expected={'mismatched':'mismatched task ID','failed':'failed or returned an unknown status','missing-media':'contains no media','service-unavailable':'Service unavailable'}[case]
+                assert expected in o['error'],o
+                if case=='service-unavailable':
+                    assert 'retry automatically' not in o['error'],o
+                    assert 'retrieve the saved task' in o['error'],o
+                assert 'Do not automatically resubmit' in o['recovery']
+            assert item['pairedItem']=={'item':0}
         requests=[json.loads(line) for line in run('exec',name,'cat','/tmp/requests.jsonl').splitlines()]
         assert [r['method'] for r in requests]==['POST','GET','GET'],requests
         assert all(r['oauth'] and r['platform']=='api' and r['touchpoint']=='sdk' for r in requests)
         assert requests[2]['time']-requests[1]['time']>=1900
         assert requests[0]['body']=={'params':{'model':'elevenlabs-music-v2','params':{'duration':10,'isInstrumental':True,'prompt':'Isolated completion fixture'}}}
-        evidence={'package_sha256':hashlib.sha256(archive.read_bytes()).hexdigest(),'image_id':run('image','inspect',image,'--format','{{.Id}}').strip(),'n8n_version':run('exec',name,'n8n','--version').strip(),'network':'none','active':False,'credentials':'synthetic only','requests':requests,'output':o,'pairedItem':item['pairedItem'],'credits_spent':0,'scope':'Native packaged-node import/execution with intercepted loopback HTTP and synthetic fixture; not live OAuth or provider execution'}
+        evidence={'package_sha256':hashlib.sha256(archive.read_bytes()).hexdigest(),'image_id':run('image','inspect',image,'--format','{{.Id}}').strip(),'n8n_version':run('exec',name,'n8n','--version').strip(),'network':'none','active':False,'credentials':'synthetic only','requests':requests,'output':o,'pairedItem':item.get('pairedItem'),'stop_on_error':args.stop_on_error,'execution_exit_code':execution.returncode,'credits_spent':0,'scope':'Native packaged-node import/execution with intercepted loopback HTTP and synthetic fixture; not live OAuth or provider execution'}
         evidence['case']=case
         args.output.parent.mkdir(parents=True,exist_ok=True)
         args.output.write_text(json.dumps(evidence,indent=2)+'\n')
