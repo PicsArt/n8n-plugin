@@ -148,7 +148,7 @@ export class PicsartVideo implements INodeType {
 				default: 'Add Watermark',
 			},
 
-        { displayName: 'Video URLs', name: 'videoUrls', type: 'string', typeOptions: { rows: 5 }, default: '', required: true, displayOptions: { show: { operation: ['combineVideos'] } }, description: 'Enter 2 to 10 HTTPS video URLs, one per line, in playback order. Submits once with no transitions and returns a transaction ID. Save it and use Get Video Processing Result to retrieve the output.' },
+        { displayName: 'Video URLs', name: 'videoUrls', type: 'string', typeOptions: { rows: 5 }, default: '', required: true, displayOptions: { show: { operation: ['combineVideos'] } }, description: 'Enter 2 to 10 HTTPS video URLs, one per line, in playback order. Combines them without transitions and waits for the finished video URL. If processing times out, use Get Video Processing Result with the saved transaction ID; do not submit the videos again.' },
         { displayName: 'Transaction ID', name: 'transactionId', type: 'string', default: '', required: true, displayOptions: { show: { operation: ['getVideoProcessingResult'] } }, description: 'Map the transaction ID returned by a Picsart video editing action. Check this saved transaction again if it is still processing; do not submit the edit again.' },
 		// Watermark Operation Parameters
 		...watermarkProperties,
