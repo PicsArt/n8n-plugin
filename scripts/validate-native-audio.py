@@ -2,7 +2,7 @@
 import argparse, hashlib, json, pathlib, subprocess, tempfile, uuid
 
 parser=argparse.ArgumentParser()
-parser.add_argument('--case',choices=['completed','mismatched','failed','missing-media'],default='completed')
+parser.add_argument('--case',choices=['completed','mismatched','failed','missing-media','service-unavailable'],default='completed')
 parser.add_argument('--archive',type=pathlib.Path,required=True,help='Candidate npm tarball to test')
 parser.add_argument('--image',default='picsart-n8n-oauth-security-review:latest',help='Existing local image with n8n on PATH; no image installation performed')
 parser.add_argument('--output',type=pathlib.Path,required=True,help='Evidence JSON output path')
@@ -30,6 +30,7 @@ preload = r'''
 const http=require('http'),https=require('https'),fs=require('fs');
 const fixture=JSON.parse(fs.readFileSync('/tmp/fixture.json'));
 const task=fs.readFileSync('/tmp/task.txt','utf8');
+const testCase=fs.readFileSync('/tmp/case.txt','utf8');
 let gets=0;
 const server=http.createServer((req,res)=>{
  let body='';req.on('data',chunk=>body+=chunk);req.on('end',()=>{
@@ -40,6 +41,7 @@ const server=http.createServer((req,res)=>{
    log.body=JSON.parse(body);output={status:'success',response:{id:task,status:'ACCEPTED'}};
   }else if(req.method==='GET'&&req.url===path+task+'/result'){
    gets++;output=gets===1?{status:'success',response:{id:task,status:'IN_PROGRESS'}}:fixture;
+   if(gets===2&&testCase==='service-unavailable'){res.statusCode=503;output={error:'Synthetic result service unavailable'};}
   }else{res.statusCode=500;output={error:'Unexpected fixture request'};}
   fs.appendFileSync('/tmp/requests.jsonl',JSON.stringify(log)+'\n');
   res.setHeader('content-type','application/json');res.end(JSON.stringify(output));
@@ -60,6 +62,7 @@ with tempfile.TemporaryDirectory(prefix='picsart-audio-completion-') as temp:
     (t/'workflow.json').write_text(json.dumps(workflow))
     (t/'fixture.json').write_text(json.dumps(fixture))
     (t/'task.txt').write_text(task)
+    (t/'case.txt').write_text(case)
     (t/'preload.cjs').write_text(preload)
     (t/'credentials.json').write_text(json.dumps([{'id':'SyntheticOnly','name':'Synthetic only','type':'picsartOAuth2Api','data':{'oauthTokenData':{'access_token':'synthetic-invalid-not-a-secret','token_type':'Bearer'}}}]))
     try:
@@ -82,7 +85,7 @@ with tempfile.TemporaryDirectory(prefix='picsart-audio-completion-') as temp:
             assert o['url']==live['url'] and o['urls']==live['urls']
         else:
             assert o['completed'] is False and 'url' not in o and 'urls' not in o
-            expected={'mismatched':'mismatched task ID','failed':'failed or returned an unknown status','missing-media':'contains no media'}[case]
+            expected={'mismatched':'mismatched task ID','failed':'failed or returned an unknown status','missing-media':'contains no media','service-unavailable':'Service unavailable'}[case]
             assert expected in o['error'],o
             assert 'Do not automatically resubmit' in o['recovery']
         assert item['pairedItem']=={'item':0}
