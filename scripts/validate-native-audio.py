@@ -87,6 +87,9 @@ with tempfile.TemporaryDirectory(prefix='picsart-audio-completion-') as temp:
             assert o['completed'] is False and 'url' not in o and 'urls' not in o
             expected={'mismatched':'mismatched task ID','failed':'failed or returned an unknown status','missing-media':'contains no media','service-unavailable':'Service unavailable'}[case]
             assert expected in o['error'],o
+            if case=='service-unavailable':
+                assert 'retry automatically' not in o['error'],o
+                assert 'retrieve the saved task' in o['error'],o
             assert 'Do not automatically resubmit' in o['recovery']
         assert item['pairedItem']=={'item':0}
         requests=[json.loads(line) for line in run('exec',name,'cat','/tmp/requests.jsonl').splitlines()]

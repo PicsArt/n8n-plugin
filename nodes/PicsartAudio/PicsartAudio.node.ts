@@ -721,6 +721,14 @@ export class PicsartAudio implements INodeType {
 					pairedItem: { item: i },
 				});
 			} catch (error) {
+				// n8n's generic retry hint would repeat a paid submission after acceptance.
+				// Preserve the provider error and metadata, replacing only that framework hint.
+				if (savedTaskId && error instanceof Error) {
+					error.message = error.message.replace(
+						' - try again later or consider setting this node to retry automatically (in the node settings)',
+						' - retrieve the saved task after resolving the error; do not resubmit generation',
+					);
+				}
 				if (this.continueOnFail())
 					outputs.push({
 						json: {

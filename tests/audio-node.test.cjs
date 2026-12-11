@@ -173,3 +173,18 @@ test('pending audio preserves raw body without advertising stale final aliases',
  const ctx=context([{operation:'get_audio_result',taskId:'task-1'}],[body]);const out=(await node.execute.call(ctx))[0][0].json;
  assert.deepEqual(out.api_response,body);assert.equal(out.completed,false);assert.equal(out.url,undefined);assert.equal(out.result,undefined);
 });
+
+
+test('accepted generation replaces generic automatic-retry hint and retains provider metadata',async()=>{
+ for(const keepGoing of [false,true]){
+  const ctx=context([{operation:'generate_sound_effects',model:'elevenlabs-sfx',prompt:'Mug on table',advanced:{duration:2}}],[],keepGoing);
+  ctx.helpers.httpRequestWithAuthentication=async(credential,options)=>{
+   ctx.calls.push({credential,options});
+   if(options.method==='POST')return accepted;
+   throw Object.assign(new Error('Service unavailable - try again later or consider setting this node to retry automatically (in the node settings)'),{description:'Provider maintenance'});
+  };
+  if(keepGoing){const [[out]]=await node.execute.call(ctx);assert.equal(out.json.task_id,'task-1');assert.equal(out.json.completed,false);assert.match(out.json.error,/Service unavailable/);assert.match(out.json.error,/retrieve the saved task/);assert.doesNotMatch(out.json.error,/retry automatically/);}
+  else await assert.rejects(node.execute.call(ctx),e=>e.message.includes('Service unavailable')&&!e.message.includes('retry automatically')&&e.description.includes('task-1')&&e.description.includes('Provider maintenance'));
+  assert.deepEqual(ctx.calls.map(c=>c.options.method),['POST','GET']);
+ }
+});
