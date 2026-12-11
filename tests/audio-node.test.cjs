@@ -8,6 +8,14 @@ function context(items,responses,keepGoing=false){
 }
 const completed={status:'success',response:{id:'task-1',status:'COMPLETED',result:{url:'https://example.com/final.wav'}}};
 const accepted={status:'success',response:{id:'task-1',status:'SUBMITTED'}};
+for(const operation of ['generate_voiceover','text_to_speech'])test(operation+' enforces Seed delivery instruction boundary before network',async()=>{
+ const invalid=context([{operation,model:'seed-tts-3.0',prompt:'Hello',advanced:{instructions:'x'.repeat(501)}}],[]);
+ await assert.rejects(node.execute.call(invalid),/maximum length/);assert.equal(invalid.calls.length,0);
+ for(const instructions of ['x'.repeat(500),'😀'.repeat(500)]){
+  const valid=context([{operation,model:'seed-tts-3.0',prompt:'Hello',advanced:{instructions}}],[accepted,completed]);
+  await node.execute.call(valid);assert.equal(valid.calls[0].options.body.params.params.instructions,instructions);
+ }
+});
 test('music uses n8n OAuth and preserves optional media references',async()=>{
  const ctx=context([{operation:'generate_music',model:'lyria-3-pro',prompt:'Piano',advanced:{imageUrls:'https://example.com/a.png\nhttps://example.com/b.png'}}],[accepted,completed]);
  const out=await node.execute.call(ctx);

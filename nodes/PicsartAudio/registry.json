@@ -930,7 +930,8 @@
       },
       "instructions": {
         "type": "string",
-        "label": "Delivery"
+        "label": "Delivery",
+        "maxLength": 500
       },
       "format": {
         "type": "string",
