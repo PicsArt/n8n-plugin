@@ -8,6 +8,15 @@ function context(items,responses,keepGoing=false){
 }
 const completed={status:'success',response:{id:'task-1',status:'COMPLETED',result:{url:'https://example.com/final.wav'}}};
 const accepted={status:'success',response:{id:'task-1',status:'SUBMITTED'}};
+for(const operation of ['generate_voiceover','text_to_speech'])for(const model of ['seed-audio-1.0','seed-audio-1.0-multilingual'])test(operation+' preserves one reference kind and rejects mixed inputs for '+model,async()=>{
+ const audioUrls=['https://example.com/1.wav','https://example.com/2.wav'],imageUrls=['https://example.com/ref.png'];
+ const invalid=context([{operation,model,prompt:'Hello',advanced:{audioUrls:audioUrls.join('\n'),imageUrls:imageUrls[0]}}],[]);
+ await assert.rejects(node.execute.call(invalid),/Choose audio references/);assert.equal(invalid.calls.length,0);
+ for(const refs of [{audioUrls},{imageUrls},{}]){
+  const valid=context([{operation,model,prompt:'Hello',advanced:refs}],[accepted,completed]);
+  await node.execute.call(valid);assert.deepEqual(valid.calls[0].options.body.params.params,{prompt:'Hello',...refs});
+ }
+});
 for(const operation of ['generate_voiceover','text_to_speech'])test(operation+' enforces Seed delivery instruction boundary before network',async()=>{
  const invalid=context([{operation,model:'seed-tts-3.0',prompt:'Hello',advanced:{instructions:'x'.repeat(501)}}],[]);
  await assert.rejects(node.execute.call(invalid),/maximum length/);assert.equal(invalid.calls.length,0);

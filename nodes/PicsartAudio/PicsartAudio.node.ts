@@ -743,6 +743,14 @@ export class PicsartAudio implements INodeType {
 							throw new ApplicationError('Invalid range for ' + key);
 					}
 				}
+				if (
+					['seed-audio-1.0', 'seed-audio-1.0-multilingual'].includes(model) &&
+					Array.isArray(params.audioUrls) &&
+					params.audioUrls.length > 0 &&
+					Array.isArray(params.imageUrls) &&
+					params.imageUrls.length > 0
+				)
+					throw new ApplicationError('Choose audio references or an image reference, not both.');
 				const data = await this.helpers.httpRequestWithAuthentication.call(
 					this,
 					'picsartOAuth2Api',
