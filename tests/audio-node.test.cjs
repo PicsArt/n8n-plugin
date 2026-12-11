@@ -251,3 +251,12 @@ for(const [model,n] of [['seed-tts-3.0',10000],['qwen-audio-3.1-tts-next',3000]]
  const ctx=context([{operation:'text_to_speech',model,prompt:'x'.repeat(n+1)}],[]);
  await assert.rejects(node.execute.call(ctx),/maximum length/);assert.equal(ctx.calls.length,0);
 });
+
+for(const operation of ['generate_voiceover','text_to_speech'])for(const model of ['seed-audio-1.0','seed-audio-1.0-multilingual'])test(operation+' enforces 3000-character prompt limit for '+model,async()=>{
+ for(const symbol of ['x','😀']){
+  const invalid=context([{operation,model,prompt:symbol.repeat(3001)}],[]);
+  await assert.rejects(node.execute.call(invalid),/maximum length/);assert.equal(invalid.calls.length,0);
+  const prompt=symbol.repeat(3000),valid=context([{operation,model,prompt}],[accepted,completed]);
+  await node.execute.call(valid);assert.equal(valid.calls[0].options.body.params.params.prompt,prompt);
+ }
+});

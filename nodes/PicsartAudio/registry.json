@@ -368,7 +368,8 @@
     "seed-audio-1.0-multilingual": {
       "prompt": {
         "type": "string",
-        "label": "Prompt"
+        "label": "Prompt",
+        "maxLength": 3000
       },
       "voiceId": {
         "type": "string",
@@ -437,7 +438,8 @@
     "seed-audio-1.0": {
       "prompt": {
         "type": "string",
-        "label": "Prompt"
+        "label": "Prompt",
+        "maxLength": 3000
       },
       "voiceId": {
         "type": "string",
