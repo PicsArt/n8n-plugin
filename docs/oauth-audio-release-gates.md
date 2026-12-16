@@ -1,6 +1,43 @@
 # OAuth, audio and video parity release gates
 
-## Current release decision — November 27, 2026
+## Current release decision — December 16, 2026
+
+The prepared source is 5.5.0. PR #11 remains draft, open and review-required;
+its pre-documentation head `fa2d0a07b220f1be4ad1914852a649aabb23c541` passed
+[quality CI](https://github.com/PicsArt/n8n-plugin/actions/runs/48757290913).
+No npm publication or release tag was created. A fresh registry check still returns
+5.4.8, which must not be described as containing this candidate's changes.
+
+- **Local checks:** December 11 candidate build, lint, dependency audit, package checks
+  and 573 regressions passed. These results apply to the recorded candidate, not all
+  live operations. The 314-file runtime archive has SHA256
+  `1446f1d57053e8e330c8d8de3b3e802a1b881974f65dd6749bad6c0286e0f9b0`.
+- **Native checks:** isolated n8n 2.45.6 exercised bounded polling, recovery IDs,
+  token-refresh plumbing and malformed-input cases. Fixture evidence uses synthetic
+  services and remains separate from live evidence.
+- **Live checks:** selected media retrieval and existing-connection issuer refresh
+  succeeded December 11. The refresh test injected an initial 401, then used the
+  real issuer and result endpoint. Natural expiry, fresh consent and dynamic
+  registration were not established by that test.
+- **Remaining output gates:** provider permissions block the saved dubbing task;
+  voice-design automatic completion is not established; AI Resize returned dimensions
+  different from the requested size. Do not claim exact resizing or catalog-wide
+  output validation. Preserve accepted task IDs rather than resubmitting them.
+- **Security/review:** PR #8 is merged. Separate security PR #12 is open and
+  review-required at `ed6661d6c5e92315beba1a73c2010e579e29786f`; quality CI passed.
+  Candidate audit success does not clear default-branch alerts. Independent review,
+  merge, default-branch rescan and published-artifact verification remain necessary.
+- **Separate projects:** GitLab MR !2 and pa-plugins findings/review-job authentication
+  are tracked independently. Historical counts below are not current clearance.
+
+Evidence is retained in the owner's upgrade workspace under
+`release-review/2026-12-11/`, including `n8n-native-oauth-refresh.md`,
+`n8n-live-oauth-refresh.md` and `current-release-evidence.json`.
+Templates remain P2/P3. No passing check authorizes publication by itself.
+
+All dated sections below are historical records, not current release decisions.
+
+## Historical release decision — November 27, 2026
 
 Prepared 5.5.0 at functional head `531b164942ee54d98257a3fc3d70e6a0290cb98a`. Security PR #8 is merged and incorporated. GitHub reports zero open Dependabot alerts; the pinned candidate audit has zero vulnerabilities. Build, lint, 393 regressions, 301-file package checks and [CI 45992308252](https://github.com/PicsArt/n8n-plugin/actions/runs/45992308252) pass. Native n8n 2.45.6 additionally passed eight network-disabled malformed resize input cases with synthetic credentials.
 
