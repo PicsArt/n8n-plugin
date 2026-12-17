@@ -278,3 +278,43 @@ for(const [operation,model,input,fields] of [
 ])for(const [key,value] of Object.entries(fields))test(model+' rejects fractional '+key+' before HTTP',async()=>{
  const ctx=context([{operation,model,...input,advanced:{[key]:value}}],[]);await assert.rejects(node.execute.call(ctx),/Invalid range/);assert.equal(ctx.calls.length,0);
 });
+
+function versionTwoContext(parameters) {
+ const resolved = NodeHelpers.getNodeParameters(node.description.properties, parameters, true, false,
+  {name:'Audio', type:'picsartAudio', typeVersion:2, parameters});
+ const ctx = context([resolved], [accepted, completed]);
+ ctx.getNode = () => ({name:'Audio',type:'picsartAudio',typeVersion:2,parameters});
+ return ctx;
+}
+function advancedKey(model, operation) {
+ const candidates=node.description.properties.filter(p=>p.type==='collection'&&p.displayOptions?.show?.['@version']?.includes(2)&&p.displayOptions.show.model.includes(model)&&p.displayOptions.show.operation.includes(operation));
+ assert.equal(candidates.length,1);
+ return candidates[0].name;
+}
+test('version 2 isolates voices and overlapping controls when switching speech models',async()=>{
+ const eleven=advancedKey('eleven-v3','text_to_speech'),qwen=advancedKey('qwen-audio-3.1-tts-flash','text_to_speech');
+ assert.notEqual(eleven,qwen);
+ const parameters={operation:'text_to_speech',model:'qwen-audio-3.1-tts-flash',prompt:'Hello',[eleven]:{voiceId:'JBFqnCBsd6RMkjVDRZzb',stability:0.7},[qwen]:{voiceId:'Emily_v3.1',volume:50,pitch:1}};
+ const ctx=versionTwoContext(parameters);await node.execute.call(ctx);
+ assert.deepEqual(ctx.calls[0].options.body.params.params,{prompt:'Hello',voiceId:'Emily_v3.1',volume:50,pitch:1});
+ const back=versionTwoContext({...parameters,model:'eleven-v3'});await node.execute.call(back);
+ assert.deepEqual(back.calls[0].options.body.params.params,{prompt:'Hello',voiceId:'JBFqnCBsd6RMkjVDRZzb',stability:0.7});
+});
+test('version 2 fresh model selection never submits another model voice',async()=>{
+ const old=advancedKey('eleven-v3','text_to_speech');
+ const ctx=versionTwoContext({operation:'text_to_speech',model:'qwen-audio-3.1-tts-flash',prompt:'Hello',[old]:{voiceId:'JBFqnCBsd6RMkjVDRZzb'}});
+ await node.execute.call(ctx);assert.equal(ctx.calls[0].options.body.params.params.voiceId,undefined);
+});
+test('version 2 blocks silent migration of legacy Advanced settings before requests',async()=>{
+ const ctx=versionTwoContext({operation:'text_to_speech',model:'eleven-v3',prompt:'Hello',advanced:{voiceId:'saved-custom-voice'}});
+ await assert.rejects(node.execute.call(ctx),/legacy Advanced settings/);assert.equal(ctx.calls.length,0);
+});
+test('version 1 preserves existing mapped custom voice and controls',async()=>{
+ const ctx=context([{operation:'text_to_speech',model:'eleven-v3',prompt:'Hello',advanced:{voiceId:'saved-custom-voice',stability:0}}],[accepted,completed]);
+ await node.execute.call(ctx);assert.equal(ctx.calls[0].options.body.params.params.voiceId,'saved-custom-voice');assert.equal(ctx.calls[0].options.body.params.params.stability,0);
+});
+test('version 2 separates Seed modes and preserves explicit false values',async()=>{
+ const speech=advancedKey('seed-audio-1.5','text_to_speech'),dubbing=advancedKey('seed-audio-1.5','dub_audio');assert.notEqual(speech,dubbing);
+ const ctx=versionTwoContext({operation:'dub_audio',model:'seed-audio-1.5',videoUrl:'https://example.com/video.mp4',[speech]:{duration:5},[dubbing]:{includeVideoAndSubtitles:false,targetLanguage:'pt-BR'}});
+ await node.execute.call(ctx);assert.equal(ctx.calls[0].options.body.params.params.includeVideoAndSubtitles,false);assert.equal(ctx.calls[0].options.body.params.params.duration,undefined);
+});

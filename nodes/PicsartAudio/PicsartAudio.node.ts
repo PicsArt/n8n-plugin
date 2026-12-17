@@ -32,6 +32,17 @@ const schemas = registry.schemas as Record<string, Record<string, Field>>;
 const seedModes = seedAudio15 as Record<string, { mode: string; schema: Record<string, Field> }>;
 const groups = registry.groups as Record<string, { label: string; models: string[] }>;
 const baseUrl = 'https://api.picsart.com/workflows/v1/models';
+function advancedFieldName(model: string, mode?: string): string {
+	return (
+		'advanced_' +
+		[model, mode]
+			.filter(Boolean)
+			.map((part) =>
+				Array.from(part!, (character) => character.charCodeAt(0).toString(16)).join('_'),
+			)
+			.join('__')
+	);
+}
 function field(key: string, spec: Field, model?: string): INodeProperties {
 	const value: INodeProperties = {
 		displayName: spec.label || key.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase()),
@@ -559,7 +570,7 @@ for (const { model, schema, operations } of formSchemas) {
 			properties.push(f);
 		} else advanced.push(f);
 	}
-	if (advanced.length)
+	if (advanced.length) {
 		properties.push({
 			displayName: 'Advanced',
 			name: 'advanced',
@@ -567,9 +578,23 @@ for (const { model, schema, operations } of formSchemas) {
 			placeholder: 'Add option',
 			default: {},
 			options: advanced,
-			displayOptions: { show: { model: [model], operation: operations } },
+			displayOptions: { show: { model: [model], operation: operations, '@version': [1] } },
 			description: 'Optional settings supported by the selected model',
 		});
+		properties.push({
+			displayName: 'Advanced',
+			name: advancedFieldName(
+				model,
+				model === 'seed-audio-1.5' ? seedModes[operations[0]].mode : undefined,
+			),
+			type: 'collection',
+			placeholder: 'Add option',
+			default: {},
+			options: advanced,
+			displayOptions: { show: { model: [model], operation: operations, '@version': [2] } },
+			description: 'Optional settings saved separately for the selected model',
+		});
+	}
 }
 function mediaUrl(value: unknown): string {
 	if (typeof value !== 'string') throw new ApplicationError('A media URL is required.');
@@ -607,7 +632,11 @@ export async function waitForAudioResult(context: IExecuteFunctions, id: string,
 				},
 			);
 		} catch (error) {
-			if (transportRetries < 2 && attempt + 1 < attempts && isTransientResultTransportError(error)) {
+			if (
+				transportRetries < 2 &&
+				attempt + 1 < attempts &&
+				isTransientResultTransportError(error)
+			) {
 				transportRetries++;
 				continue;
 			}
@@ -646,7 +675,7 @@ export class PicsartAudio implements INodeType {
 		usableAsTool: true,
 		icon: 'file:../icons/picsart.svg',
 		group: ['transform'],
-		version: 1,
+		version: [1, 2],
 		description:
 			'Generate music, speech, and sound effects, transform audio, or check a saved audio task',
 		defaults: { name: 'Picsart Audio' },
@@ -737,8 +766,19 @@ export class PicsartAudio implements INodeType {
 					throw new ApplicationError('Choose a model supported by this audio operation.');
 				const seedMode = model === 'seed-audio-1.5' ? seedModes[operation] : undefined;
 				const schema = seedMode?.schema ?? schemas[model];
+				const scopedAdvanced = this.getNode().typeVersion >= 2;
+				const savedLegacyAdvanced = this.getNode().parameters.advanced;
+				if (scopedAdvanced && savedLegacyAdvanced && Object.keys(savedLegacyAdvanced).length)
+					throw new ApplicationError(
+						'This node has legacy Advanced settings. Keep node version 1, or remove the legacy settings and configure Advanced for the selected model before running version 2. No request was submitted.',
+					);
 				const params: Record<string, unknown> = {
-					...(this.getNodeParameter('advanced', i, {}) as Record<string, unknown>),
+					...(scopedAdvanced
+						? (this.getNodeParameter(advancedFieldName(model, seedMode?.mode), i, {}) as Record<
+								string,
+								unknown
+							>)
+						: (this.getNodeParameter('advanced', i, {}) as Record<string, unknown>)),
 				};
 				if (seedMode && params.mode === undefined) params.mode = seedMode.mode;
 				for (const [key, spec] of Object.entries(schema)) {
