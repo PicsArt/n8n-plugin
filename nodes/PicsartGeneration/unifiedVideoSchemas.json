@@ -1,0 +1,393 @@
+{
+  "seedance-2.5": {
+    "prompt": {
+      "type": "string",
+      "label": "Prompt"
+    },
+    "aspectRatio": {
+      "type": "string",
+      "enum": [
+        "16:9",
+        "9:16",
+        "1:1",
+        "4:3",
+        "3:4",
+        "21:9",
+        "adaptive"
+      ],
+      "default": "16:9"
+    },
+    "resolution": {
+      "type": "string",
+      "enum": [
+        "480p",
+        "720p",
+        "1080p",
+        "4k"
+      ],
+      "default": "1080p"
+    },
+    "duration": {
+      "type": "number",
+      "enum": [
+        -1,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30
+      ],
+      "default": 5
+    },
+    "generateAudio": {
+      "type": "boolean",
+      "default": true
+    },
+    "returnLastFrame": {
+      "type": "boolean",
+      "default": false
+    },
+    "outputFormat": {
+      "type": "string",
+      "enum": [
+        "mp4",
+        "mov"
+      ],
+      "default": "mp4"
+    },
+    "colorDepth": {
+      "type": "string",
+      "enum": [
+        "10bit",
+        "8bit"
+      ],
+      "default": "10bit"
+    },
+    "draft": {
+      "type": "boolean",
+      "default": false
+    },
+    "omniReferenceTaskType": {
+      "type": "string",
+      "enum": [
+        "auto",
+        "reference",
+        "edit",
+        "extend"
+      ],
+      "default": "auto"
+    },
+    "imageUrls": {
+      "type": "file",
+      "required": false,
+      "label": "Reference Images",
+      "accept": "image",
+      "max": 30
+    },
+    "videoUrls": {
+      "type": "file",
+      "required": false,
+      "label": "Reference Videos",
+      "accept": "video",
+      "max": 10
+    },
+    "audioUrls": {
+      "type": "file",
+      "required": false,
+      "label": "Reference Audios",
+      "accept": "audio",
+      "max": 10
+    },
+    "startFrame": {
+      "type": "file",
+      "required": false,
+      "label": "Start Frame",
+      "accept": "image"
+    },
+    "endFrame": {
+      "type": "file",
+      "label": "End Frame",
+      "accept": "image"
+    }
+  },
+  "seedance-2.5-video-extend": {
+    "prompt": {
+      "type": "string",
+      "label": "Prompt"
+    },
+    "aspectRatio": {
+      "type": "string",
+      "enum": [
+        "adaptive"
+      ],
+      "default": "adaptive"
+    },
+    "resolution": {
+      "type": "string",
+      "enum": [
+        "480p",
+        "720p",
+        "1080p",
+        "4k"
+      ],
+      "default": "1080p"
+    },
+    "duration": {
+      "type": "number",
+      "enum": [
+        -1,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30
+      ],
+      "default": 15
+    },
+    "generateAudio": {
+      "type": "boolean",
+      "default": true
+    },
+    "outputFormat": {
+      "type": "string",
+      "enum": [
+        "mp4",
+        "mov"
+      ],
+      "default": "mp4"
+    },
+    "colorDepth": {
+      "type": "string",
+      "enum": [
+        "10bit",
+        "8bit"
+      ],
+      "default": "10bit"
+    },
+    "draft": {
+      "type": "boolean",
+      "default": false
+    },
+    "videoUrls": {
+      "type": "file",
+      "required": true,
+      "label": "Source Videos",
+      "accept": "video",
+      "max": 10
+    }
+  },
+  "wan-3.0-video": {
+    "prompt": {
+      "type": "string",
+      "label": "Prompt"
+    },
+    "duration": {
+      "type": "number",
+      "enum": [
+        -1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30
+      ],
+      "default": 5
+    },
+    "resolution": {
+      "type": "string",
+      "enum": [
+        "480P",
+        "720P",
+        "1080P"
+      ],
+      "default": "1080P"
+    },
+    "aspectRatio": {
+      "type": "string",
+      "enum": [
+        "16:9",
+        "9:16",
+        "1:1",
+        "4:3",
+        "3:4",
+        "adaptive"
+      ],
+      "default": "adaptive"
+    },
+    "generateAudio": {
+      "type": "boolean",
+      "default": true
+    },
+    "startFrame": {
+      "type": "file",
+      "required": false,
+      "label": "Start Frame",
+      "accept": "image"
+    },
+    "endFrame": {
+      "type": "file",
+      "label": "End Frame",
+      "accept": "image"
+    },
+    "imageUrls": {
+      "type": "file",
+      "required": false,
+      "label": "Reference Images",
+      "accept": "image",
+      "max": 10
+    },
+    "videoUrls": {
+      "type": "file",
+      "required": false,
+      "label": "Reference Videos",
+      "accept": "video",
+      "max": 5
+    },
+    "audioUrls": {
+      "type": "file",
+      "required": false,
+      "label": "Reference Audios",
+      "accept": "audio",
+      "max": 5
+    },
+    "enableThinking": {
+      "type": "boolean",
+      "default": false
+    },
+    "watermark": {
+      "type": "boolean",
+      "default": false
+    },
+    "seed": {
+      "type": "number",
+      "min": 0,
+      "max": 2147483647,
+      "step": 1
+    }
+  },
+  "bytedance-video-enhance": {
+    "videoUrl": {
+      "type": "file",
+      "required": true,
+      "label": "Source Video",
+      "accept": "video"
+    },
+    "quality": {
+      "type": "string",
+      "enum": [
+        "standard",
+        "professional"
+      ],
+      "default": "standard"
+    },
+    "resolution": {
+      "type": "string",
+      "enum": [
+        "source",
+        "720p",
+        "1080p",
+        "2k",
+        "4k",
+        "8k"
+      ],
+      "default": "source"
+    },
+    "fps": {
+      "type": "number",
+      "enum": [
+        30,
+        60,
+        120
+      ],
+      "default": 30
+    },
+    "scene": {
+      "type": "string",
+      "enum": [
+        "common",
+        "ugc",
+        "short_series",
+        "aigc",
+        "old_film"
+      ],
+      "default": "common"
+    },
+    "bitrateLevel": {
+      "type": "string",
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "default": "medium"
+    }
+  }
+}

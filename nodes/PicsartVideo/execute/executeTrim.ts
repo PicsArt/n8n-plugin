@@ -1,3 +1,9 @@
+import { numericInput } from '../../numericInput';
+import { httpStatus } from '../../httpStatus';
+import { submissionResult } from './submissionResult';
+import { NodeApiError, type JsonObject } from 'n8n-workflow';
+import { videoOutputMetadata } from './outputMetadata';
+import { picsartCredentialType } from '../../authentication';
 import type { IExecuteFunctions, INodeExecutionData } from 'n8n-workflow';
 import { NodeOperationError } from 'n8n-workflow';
 import { handleApiError } from './errorHandler';
@@ -14,12 +20,16 @@ export async function executeTrim(
 	returnData: INodeExecutionData[],
 ): Promise<void> {
 	const videoUrl = context.getNodeParameter('videoUrl', itemIndex) as string;
-	const startMs = context.getNodeParameter('start', itemIndex, 0) as number;
+	const startMs = numericInput(context.getNodeParameter('start', itemIndex, 0));
 	const mode = context.getNodeParameter('mode', itemIndex, 'simple') as string;
-	const endMs = context.getNodeParameter('end', itemIndex, 1) as number;
+	const endMs = numericInput(context.getNodeParameter('end', itemIndex, 1));
 	const format = mode === 'advanced'
 		? (context.getNodeParameter('cropExportFormat', itemIndex, 'MP4') as string)
 		: 'MP4';
+	if (typeof videoUrl !== 'string') {
+		throw new NodeOperationError(context.getNode(), 'Video URL must be a string', { itemIndex });
+	}
+
 	if (!videoUrl || videoUrl.trim().length === 0) {
 		throw new NodeOperationError(
 			context.getNode(),
@@ -36,7 +46,15 @@ export async function executeTrim(
 			);
 		}
 
-		if (startMs < 0) {
+	if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) {
+		throw new NodeOperationError(
+			context.getNode(),
+			'Start and end must be finite numbers in milliseconds',
+			{ itemIndex },
+		);
+	}
+
+	if (startMs < 0) {
 		throw new NodeOperationError(
 			context.getNode(),
 			'Start must be >= 0 (milliseconds)',
@@ -60,17 +78,18 @@ export async function executeTrim(
 		);
 	}
 
+	let transactionId: string | null = null;
 	try {
 		const body = {
 			video_url: videoUrl,
 			start: startMs,
 			end: endMs,
-			format
+			export: { format },
 		};
 
-		const response = await context.helpers.httpRequestWithAuthentication.call(
+		const submitted = await context.helpers.httpRequestWithAuthentication.call(
 			context,
-			'picsartApi',
+			picsartCredentialType(context),
 			{
 				method: 'POST',
 				url: TRIM_API_URL,
@@ -81,9 +100,11 @@ export async function executeTrim(
 				body,
 			},
 		);
+		transactionId = submitted.transaction_id ?? submitted.inference_id ?? submitted.id ?? submitted.job_id ?? null;
+		const response = submissionResult(submitted);
+		let result: VideoApiResult = response;
 
 		let resultVideoUrl: string | null = null;
-		let transactionId: string | null = null;
 
 		if (response.data?.url) {
 			resultVideoUrl = response.data.url;
@@ -96,19 +117,19 @@ export async function executeTrim(
 				response.inference_id ||
 				response.id ||
 				response.job_id ||
-				response.transaction_id;
+				response.transaction_id || null;
 		}
 
 		if (transactionId && !resultVideoUrl) {
 			let pollAttempts = 0;
-			let result: VideoApiResult = response as VideoApiResult;
+
 
 			while (pollAttempts < maxPollAttempts) {
 				await waitBeforeVideoPoll(pollAttempts);
 				try {
 					result = await context.helpers.httpRequestWithAuthentication.call(
 						context,
-						'picsartApi',
+						picsartCredentialType(context),
 						{
 							method: 'GET',
 							url: `${VIDEO_RESULT_URL}/${transactionId}`,
@@ -117,11 +138,11 @@ export async function executeTrim(
 					);
 				} catch (err: unknown) {
 					const httpErr = err as HttpError;
-				if (httpErr.statusCode === 404 || httpErr.response?.status === 404) {
+				if (httpStatus(httpErr) === 404) {
 						pollAttempts++;
 						continue;
 					}
-					throw err;
+					throw new NodeApiError(context.getNode(), err as JsonObject, { itemIndex });
 				}
 
 				if (result.status === 'completed' || result.status === 'success') {
@@ -165,11 +186,12 @@ export async function executeTrim(
 			binary: {
 				data: await context.helpers.prepareBinaryData(
 					videoBuffer,
-					'trimmed-video.mp4',
-					'video/mp4',
+					videoOutputMetadata('trimmed-video', format).fileName,
+					videoOutputMetadata('trimmed-video', format).mimeType,
 				),
 			},
 			json: {
+				api_response: { ...result },
 				videoUrl: resultVideoUrl,
 				video_url: videoUrl,
 				start: startMs,
@@ -178,6 +200,6 @@ export async function executeTrim(
 			},
 		});
 	} catch (error: unknown) {
-		handleApiError(context, error, itemIndex);
+		handleApiError(context, error, itemIndex, transactionId);
 	}
 }

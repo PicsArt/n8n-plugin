@@ -24,9 +24,10 @@ export const videoHighlightsProperties: INodeProperties[] = [
 	},
 	{
 		displayName: 'Trim Segments',
-		name: 'trimSegments',
+		name: 'highlightSegments',
 		type: 'fixedCollection',
 		typeOptions: {
+			multipleValues: true,
 			multipleValueButtonText: 'Add Segment',
 		},
 		default: {},

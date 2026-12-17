@@ -1,0 +1,12 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const cases=[['Text2Video',{text2VideoPrompt:'A mug',text2VideoModel:'fixture'}],['Image2Video',{image2VideoPrompt:'A mug',image2VideoModel:'fixture',image2VideoImageUrl:'https://fixture.invalid/source.png'}],['PaintingEdit',{paintingEditPrompt:'A mug',paintingEditModel:'fixture',paintingEditImageUrl:'https://fixture.invalid/source.png',paintingEditCount:1}]];
+for(const [stem,params] of cases)for(const failure of ['download','binary'])test(`${stem}: retain accepted task after ${failure} failure`,async()=>{
+ const execute=require('../dist/nodes/PicsartGeneration/execute/execute'+stem)['execute'+stem];const calls=[],output=[];
+ const context={getNode:()=>({name:'Media test',type:'test',typeVersion:1,parameters:{}}),getNodeParameter:(key,index,fallback)=>params[key]??fallback,helpers:{httpRequestWithAuthentication:async(credential,request)=>{calls.push(request);return request.method==='POST'?{inference_id:'accepted-media-task'}:{status:'completed',data:[{url:'https://fixture.invalid/completed.mp4'}]};},httpRequest:async()=>{if(failure==='download')throw new Error('Download interrupted');return Buffer.from('fixture');},prepareBinaryData:async()=>{throw new Error('Binary storage failed');}}};
+ await assert.rejects(()=>execute(context,0,output),error=>{assert.match(error.message,/accepted-media-task/);assert.match(error.message,/do not resubmit generation automatically/);assert.match(error.message,failure==='download'?/Download interrupted/:/Binary storage failed/);return true;});
+ assert.deepEqual(calls.map(c=>c.method),['POST','GET']);assert.equal(output.length,0);
+});
+test('synchronous painting media asset ID is not reported as an accepted generation task',async()=>{
+ const {executePaintingEdit}=require('../dist/nodes/PicsartGeneration/execute/executePaintingEdit');let posts=0;const params=cases[2][1];const context={getNode:()=>({name:'Sync edit',type:'test',typeVersion:1,parameters:{}}),getNodeParameter:(key,index,fallback)=>params[key]??fallback,helpers:{httpRequestWithAuthentication:async()=>{posts++;return {id:'asset-id-only',data:[{url:'https://fixture.invalid/image.png'}]};},httpRequest:async()=>{throw new Error('Download interrupted');}}};await assert.rejects(()=>executePaintingEdit(context,0,[]),error=>{assert.match(error.message,/Download interrupted/);assert.doesNotMatch(error.message,/Accepted transaction IDs|asset-id-only/);return true;});assert.equal(posts,1);
+});

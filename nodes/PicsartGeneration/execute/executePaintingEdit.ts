@@ -1,3 +1,5 @@
+import { numericInput } from '../../numericInput';
+import { picsartCredentialType } from '../../authentication';
 import type { IExecuteFunctions, INodeExecutionData } from 'n8n-workflow';
 import { NodeOperationError } from 'n8n-workflow';
 import { buildMultipartFormData } from './utils';
@@ -20,7 +22,7 @@ export async function executePaintingEdit(
 ): Promise<void> {
 	const resource = context.getNodeParameter('paintingEditResource', itemIndex, 'Image URL') as string;
 	const prompt = context.getNodeParameter('paintingEditPrompt', itemIndex) as string;
-	const count = context.getNodeParameter('paintingEditCount', itemIndex, 2) as number;
+	const count = numericInput(context.getNodeParameter('paintingEditCount', itemIndex, 2));
 	const format = context.getNodeParameter('paintingEditFormat', itemIndex, 'JPG') as string;
 	const mode = context.getNodeParameter('paintingEditMode', itemIndex, 'sync') as string;
 	const model = context.getNodeParameter('paintingEditModel', itemIndex) as string;
@@ -28,8 +30,8 @@ export async function executePaintingEdit(
 	if (!prompt?.trim()) {
 		throw new NodeOperationError(context.getNode(), 'Prompt is required and cannot be empty', { itemIndex });
 	}
-	if (count < 1 || count > 10) {
-		throw new NodeOperationError(context.getNode(), 'Count must be between 1 and 10', { itemIndex });
+	if (!Number.isInteger(count) || count < 1 || count > 10) {
+		throw new NodeOperationError(context.getNode(), 'Count must be an integer between 1 and 10', { itemIndex });
 	}
 
 	const formFields: Record<string, string | { data: Buffer; filename?: string; contentType?: string }> = {
@@ -79,8 +81,9 @@ export async function executePaintingEdit(
 	const { body, contentType } = buildMultipartFormData(formFields);
 	const ext = fileExtensionForFormat(format);
 
+	let inferenceId: string | undefined;
 	try {
-		const submitResponse = await context.helpers.httpRequestWithAuthentication.call(context, 'picsartApi', {
+		const submitResponse = await context.helpers.httpRequestWithAuthentication.call(context, picsartCredentialType(context), {
 			method: 'POST',
 			url: PAINTING_EDIT_URL,
 			headers: {
@@ -92,7 +95,7 @@ export async function executePaintingEdit(
 
 		let imageUrls = extractPaintingImageUrls(submitResponse, count);
 		let result: any = submitResponse;
-		let inferenceId: string | undefined =
+		inferenceId =
 			submitResponse.inference_id || submitResponse.transactionId || submitResponse.transaction_id;
 
 		// Async: top-level `id` is the inference / transaction id (not the same as asset ids inside data[]).
@@ -143,6 +146,6 @@ export async function executePaintingEdit(
 			});
 		}
 	} catch (error: any) {
-		handleApiError(context, error, itemIndex);
+		handleApiError(context, error, itemIndex, inferenceId ? [inferenceId] : []);
 	}
 }
