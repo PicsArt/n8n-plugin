@@ -16,7 +16,7 @@ function context(queue) {
 }
 test('painting waits after pending and 404, returns bounded images without resubmission', async t => {
  const attempts = []; t.mock.method(delay, 'waitBeforeGenerationPoll', async n => attempts.push(n));
- const result = await poll(context([{status:'processing'}, Object.assign(Error('not ready'), {statusCode:404}), {status:'completed',data:[{url:'https://example.com/1'},{url:'https://example.com/2'}]}]), 'saved-job', 1, 0);
+ const result = await poll(context([{status:'processing'}, new NodeApiError(node,{message:'not ready'},{httpCode:'404'}), {status:'completed',data:[{url:'https://example.com/1'},{url:'https://example.com/2'}]}]), 'saved-job', 1, 0);
  assert.deepEqual(attempts, [0,1,2]); assert.deepEqual(result.imageUrls, ['https://example.com/1']);
 });
 test('painting auth failure retains native HTTP classification and saved task', async t => {

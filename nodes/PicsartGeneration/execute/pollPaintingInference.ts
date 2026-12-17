@@ -1,3 +1,4 @@
+import { httpStatus } from '../../httpStatus';
 import { waitBeforeGenerationPoll } from './pollDelay';
 import { picsartCredentialType } from '../../authentication';
 import type { IExecuteFunctions } from 'n8n-workflow';
@@ -62,7 +63,7 @@ export async function pollUntilPaintingImagesReady(
 
 			pollAttempts++;
 		} catch (error: any) {
-			if (error.statusCode === 404 || error.response?.status === 404) {
+			if (httpStatus(error) === 404) {
 				pollAttempts++;
 				continue;
 			}

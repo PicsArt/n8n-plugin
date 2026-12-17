@@ -1,3 +1,4 @@
+import { httpStatus } from '../../httpStatus';
 import { submissionResult } from './submissionResult';
 import { NodeApiError, type JsonObject } from 'n8n-workflow';
 import { videoOutputMetadata } from './outputMetadata';
@@ -18,7 +19,7 @@ export async function executeVideoHighlights(
 	returnData: INodeExecutionData[],
 ): Promise<void> {
 	const videoUrl = context.getNodeParameter('videoUrl', itemIndex) as string;
-	const trimSegmentsParam = context.getNodeParameter('trimSegments', itemIndex) as {
+	const trimSegmentsParam = context.getNodeParameter('highlightSegments', itemIndex, {}) as {
 		segment?: Array<{ start?: number; end?: number }>;
 	};
 	const mode = context.getNodeParameter('mode', itemIndex, 'simple') as string;
@@ -178,7 +179,7 @@ export async function executeVideoHighlights(
 				);
 			} catch (err: unknown) {
 				const httpErr = err as HttpError;
-				if (httpErr.statusCode === 404 || httpErr.response?.status === 404) {
+				if (httpStatus(httpErr) === 404) {
 					pollAttempts++;
 					continue;
 				}

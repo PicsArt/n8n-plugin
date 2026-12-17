@@ -1,3 +1,5 @@
+import { numericInput } from '../../numericInput';
+import { httpStatus } from '../../httpStatus';
 import { submissionResult } from './submissionResult';
 import { NodeApiError, type JsonObject } from 'n8n-workflow';
 import { videoOutputMetadata } from './outputMetadata';
@@ -18,9 +20,9 @@ export async function executeTrim(
 	returnData: INodeExecutionData[],
 ): Promise<void> {
 	const videoUrl = context.getNodeParameter('videoUrl', itemIndex) as string;
-	const startMs = context.getNodeParameter('start', itemIndex, 0) as number;
+	const startMs = numericInput(context.getNodeParameter('start', itemIndex, 0));
 	const mode = context.getNodeParameter('mode', itemIndex, 'simple') as string;
-	const endMs = context.getNodeParameter('end', itemIndex, 1) as number;
+	const endMs = numericInput(context.getNodeParameter('end', itemIndex, 1));
 	const format = mode === 'advanced'
 		? (context.getNodeParameter('cropExportFormat', itemIndex, 'MP4') as string)
 		: 'MP4';
@@ -136,7 +138,7 @@ export async function executeTrim(
 					);
 				} catch (err: unknown) {
 					const httpErr = err as HttpError;
-				if (httpErr.statusCode === 404 || httpErr.response?.status === 404) {
+				if (httpStatus(httpErr) === 404) {
 						pollAttempts++;
 						continue;
 					}

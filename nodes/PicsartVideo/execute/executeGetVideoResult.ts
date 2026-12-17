@@ -1,3 +1,4 @@
+import { httpStatus } from '../../httpStatus';
 import { NodeApiError, NodeOperationError } from 'n8n-workflow';
 import type { IExecuteFunctions, INodeExecutionData, JsonObject } from 'n8n-workflow';
 import { picsartCredentialType } from '../../authentication';
@@ -19,7 +20,7 @@ export async function executeGetVideoResult(context: IExecuteFunctions, itemInde
    });
   } catch (error) {
    const http = error as HttpError;
-   if (http.statusCode === 404 || http.response?.status === 404) {
+   if (httpStatus(http) === 404) {
     output.push({json: {id, transaction_id: id, status: 'not_found', completed: false}, pairedItem: {item: itemIndex}});
     return;
    }

@@ -1,3 +1,5 @@
+import { numericInput, optionalNumericInput } from '../../numericInput';
+import { httpStatus } from '../../httpStatus';
 import { submissionResult } from './submissionResult';
 import { NodeApiError, type JsonObject } from 'n8n-workflow';
 import { picsartCredentialType } from '../../authentication';
@@ -19,7 +21,7 @@ export async function executeFit(
 	const mode = context.getNodeParameter('mode', itemIndex, 'simple') as string;
 
 	// Ratio is always available for Fit Video
-	const ratio = (context.getNodeParameter('fitRatio', itemIndex, null) ?? undefined) as number | undefined;
+	const ratio = optionalNumericInput(context.getNodeParameter('fitRatio', itemIndex, null));
 
 	let width: number | undefined;
 	let height: number | undefined;
@@ -29,10 +31,10 @@ export async function executeFit(
 	let bgVideoUrl: string | undefined;
 
 	if (mode === 'advanced') {
-		width = (context.getNodeParameter('fitWidth', itemIndex, null) ?? undefined) as number | undefined;
-		height = (context.getNodeParameter('fitHeight', itemIndex, null) ?? undefined) as number | undefined;
+		width = optionalNumericInput(context.getNodeParameter('fitWidth', itemIndex, null));
+		height = optionalNumericInput(context.getNodeParameter('fitHeight', itemIndex, null));
 		bgColor = context.getNodeParameter('fitBgColor', itemIndex, '') as string;
-		bgBlur = context.getNodeParameter('fitBgBlur', itemIndex, 0) as number;
+		bgBlur = numericInput(context.getNodeParameter('fitBgBlur', itemIndex, 0));
 		bgImageUrl = context.getNodeParameter('fitBgImageUrl', itemIndex, '') as string;
 		bgVideoUrl = context.getNodeParameter('fitBgVideoUrl', itemIndex, '') as string;
 	} else {
@@ -196,7 +198,7 @@ export async function executeFit(
 				);
 			} catch (err: unknown) {
 				const httpErr = err as HttpError;
-				if (httpErr.statusCode === 404 || httpErr.response?.status === 404) {
+				if (httpStatus(httpErr) === 404) {
 					pollAttempts++;
 					continue;
 				}

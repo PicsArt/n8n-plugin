@@ -46,7 +46,7 @@ test('saved task recovery only performs GET and returns completed media',async()
 test('pending polls are bounded, delayed, and never repeat submission',async t=>{
  const attempts=[];t.mock.method(delay,'waitBeforeGenerationPoll',async n=>attempts.push(n));const pending={status:'success',response:{id:'saved',status:'IN_PROGRESS'}};
  const c=context({authentication:'oAuth2',videoModel:'seedance-2.5',videoModelPolls:2},[accepted,pending,pending],true);const out=[];await executeModelVideo(c,0,out);
- a.deepEqual(attempts,[0,1]);a.equal(c.calls.filter(c=>c.options.method==='POST').length,1);a.equal(out[0].json.task_id,'saved');a.equal(out[0].json.completed,false);a.match(out[0].json.recovery,/do not automatically resubmit/);a.match(out[0].json.error,/polling limit/);
+ a.deepEqual(attempts,[0,1]);a.equal(c.calls.filter(c=>c.options.method==='POST').length,1);a.equal(out[0].json.task_id,'saved');a.equal(out[0].json.completed,false);a.match(out[0].json.recovery,/do not automatically resubmit/);a.match(out[0].json.error,/polling limit/);a.ok(out[0].error instanceof Error);
 });
 for(const response of [
  {status:'success',response:{id:'other',status:'COMPLETED',result:{url:'https://example.com/v.mp4'}}},

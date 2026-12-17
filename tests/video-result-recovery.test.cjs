@@ -15,7 +15,7 @@ for(const status of ['success','completed'])test('completion '+status,async()=>{
 for(const response of [{status:'failed'},{status:'unknown'},{status:'success',data:{url:'http://example.com/a'}},{status:'success',data:{url:'https://u:p@example.com/a'}},{status:'success'},{status:'processing',transaction_id:'another-job'}])test('unsafe result rejected '+JSON.stringify(response),async()=>{
  const c=ctx(response);await assert.rejects(()=>executeGetVideoResult(c,0,[]),/saved-job/);assert.equal(c.calls.length,1);
 });
-test('404 retains task without classifying pending or retrying',async()=>{const c=ctx(Object.assign(new Error('missing'),{statusCode:404})),out=[];await executeGetVideoResult(c,0,out);assert.equal(out[0].json.status,'not_found');assert.equal(c.calls.length,1);});
+test('404 retains task without classifying pending or retrying',async()=>{const c=ctx(new (require('n8n-workflow').NodeApiError)({name:'test',type:'test',parameters:{}}, {message:'missing'}, {httpCode:'404'})),out=[];await executeGetVideoResult(c,0,out);assert.equal(out[0].json.status,'not_found');assert.equal(c.calls.length,1);});
 test('401 retains task for recovery',async()=>{const c=ctx(Object.assign(new Error('unauthorized'),{statusCode:401}));await assert.rejects(()=>executeGetVideoResult(c,0,[]),/Authentication.*saved-job/);});
 for(const id of ['', '../escape',' x','a?b'])test('invalid ID rejected before HTTP '+id,async()=>{const c=ctx({},id);await assert.rejects(()=>executeGetVideoResult(c,0,[]));assert.equal(c.calls.length,0);});
 for(const envelope of ['data','result','top'])test('rejects non-string completed URLs in '+envelope,async()=>{

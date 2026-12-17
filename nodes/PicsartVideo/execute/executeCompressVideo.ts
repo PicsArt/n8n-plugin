@@ -1,3 +1,5 @@
+import { numericInput, optionalNumericInput } from '../../numericInput';
+import { httpStatus } from '../../httpStatus';
 import { submissionResult } from './submissionResult';
 import { NodeApiError, type JsonObject } from 'n8n-workflow';
 import { videoOutputMetadata } from './outputMetadata';
@@ -17,7 +19,7 @@ export async function executeCompressVideo(
 	returnData: INodeExecutionData[],
 ): Promise<void> {
 	const videoUrl = context.getNodeParameter('videoUrl', itemIndex) as string;
-	const max_size_mb = context.getNodeParameter('max_size_mb', itemIndex) as number;
+	const max_size_mb = numericInput(context.getNodeParameter('max_size_mb', itemIndex));
 
 	if (!Number.isInteger(max_size_mb) || max_size_mb < 1) {
 		throw new NodeOperationError(context.getNode(), 'Maximum size must be a positive whole number of megabytes', { itemIndex });
@@ -33,7 +35,7 @@ export async function executeCompressVideo(
 		codec = context.getNodeParameter('codec', itemIndex, 'default') as string;
 		format = context.getNodeParameter('format', itemIndex, 'MP4') as string;
 		audioCodec = context.getNodeParameter('audioCodec', itemIndex, 'default') as string;
-		bitrate = context.getNodeParameter('bitrate', itemIndex, null) as number | null;
+		bitrate = (optionalNumericInput(context.getNodeParameter('bitrate', itemIndex, null)) ?? null);
 		colorSpace = context.getNodeParameter('colorSpace', itemIndex, 'SRGB') as string;
 	} else {
 		codec = 'default';
@@ -140,7 +142,7 @@ export async function executeCompressVideo(
 				);
 			} catch (err: unknown) {
 				const httpErr = err as HttpError;
-				if (httpErr.statusCode === 404 || httpErr.response?.status === 404) {
+				if (httpStatus(httpErr) === 404) {
 					pollAttempts++;
 					continue;
 				}

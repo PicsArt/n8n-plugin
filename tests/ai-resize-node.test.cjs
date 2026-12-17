@@ -34,7 +34,7 @@ test('result identity rejects missing or unrelated tasks before media download',
 test('generation rejects wrong dimensions and retains accepted job without regeneration',async()=>{
  for(const keep of [false,true]){
   const c=ctx(basic,[accepted('saved-mismatch'),{status:'success',response:{id:'saved-mismatch',status:'COMPLETED',result:{data:[{url:'https://example.com/result.png'}]}}}],png(1184,880),keep);
-  if(keep){const out=await node.execute.call(c);const row=out[0][0].json;a.equal(row.completed,false);a.equal(row.automatic_resubmission_allowed,false);a.match(row.error,/1184 x 880, expected 300 x 250/);a.equal(row.accepted_tasks[0].task_id,'saved-mismatch');a.equal(row.image_url,undefined);}
+  if(keep){const out=await node.execute.call(c);a.ok(out[0][0].error instanceof Error);const row=out[0][0].json;a.equal(row.completed,false);a.equal(row.automatic_resubmission_allowed,false);a.match(row.error,/1184 x 880, expected 300 x 250/);a.equal(row.accepted_tasks[0].task_id,'saved-mismatch');a.equal(row.image_url,undefined);}
   else await a.rejects(node.execute.call(c),e=>/dimensions do not match/.test(e.message)&&/saved-mismatch/.test(e.message)&&/do not submit it again/.test(e.message));
   a.equal(c.calls.filter(x=>x.options.method==='POST').length,1);a.equal(c.calls.filter(x=>x.options.method==='GET').length,1);a.equal(c.downloads.length,1);
  }
@@ -42,7 +42,7 @@ test('generation rejects wrong dimensions and retains accepted job without regen
 
 test('batch dimension failure preserves all accepted sizes and stops completion polling',async()=>{
  const c=ctx({...basic,operation:'create_ai_image_size_variants',target_sizes:['300x250','728x90']},[accepted('first-size'),accepted('second-size'),{status:'success',response:{id:'first-size',status:'COMPLETED',result:{data:[{url:'https://example.com/result.png'}]}}}],png(1024,1024),true);
- const out=await node.execute.call(c);const row=out[0][0].json;
+ const out=await node.execute.call(c);a.ok(out[0][0].error instanceof Error);const row=out[0][0].json;
  a.equal(row.completed,false);a.deepEqual(row.accepted_tasks.map(t=>[t.task_id,t.requested_width,t.requested_height]),[['first-size',300,250],['second-size',728,90]]);
  a.equal(c.calls.filter(x=>x.options.method==='POST').length,2);a.equal(c.calls.filter(x=>x.options.method==='GET').length,1);a.equal(row.automatic_resubmission_allowed,false);
 });

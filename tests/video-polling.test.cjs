@@ -16,15 +16,15 @@ test('video retry delay is two seconds; initial poll is immediate',async t=>{
  t.mock.timers.tick(1);await wait;assert.equal(done,true);
 });
 function context(responses){
- const calls=[];const p={authentication:'oAuth2',videoUrl:'https://example.com/test.mp4',start:0,end:4000,cropExportFormat:'MP4',mode:'simple',max_size_mb:8,width:64,height:96,fitRatio:0.5625,effectName:'black_and_white',format:'MP4',watermarkSource:'url',watermarkUrl:'https://example.com/logo.png',trimSegments:{segment:[{start:0,end:1000},{start:2000,end:3000}]}};
+ const calls=[];const p={authentication:'oAuth2',videoUrl:'https://example.com/test.mp4',start:0,end:4000,cropExportFormat:'MP4',mode:'simple',max_size_mb:8,width:64,height:96,fitRatio:0.5625,effectName:'black_and_white',format:'MP4',watermarkSource:'url',watermarkUrl:'https://example.com/logo.png',highlightSegments:{segment:[{start:0,end:1000},{start:2000,end:3000}]}};
  return {calls,getNode:()=>({name:'Video',type:'test',typeVersion:1,parameters:{}}),getNodeParameter:(k,i,d)=>p[k]??d,helpers:{
  httpRequestWithAuthentication:async (credential,options)=>{calls.push({credential,options});const response=responses.length?responses.shift():{status:'processing'};if(response instanceof Error)throw response;return response;},
  httpRequest:async()=>Buffer.from('test video'),prepareBinaryData:async()=>({data:'dGVzdA==',mimeType:'video/mp4'})}};
 }
-for(const [name,execute]of [['trim',executeTrim],['compression',executeCompressVideo]]){
+for(const [name,execute]of videoExecutors){
  test(name+': pending and 404 retries wait; completion downloads without resubmission',async t=>{
  const attempts=[];t.mock.method(polling,'waitBeforeVideoPoll',async n=>{attempts.push(n);});
- const e=Object.assign(new Error('Not ready'),{statusCode:404});
+ const e=new (require('n8n-workflow').NodeApiError)({name:'test',type:'test',parameters:{}}, {message:'Not ready'}, {httpCode:'404'});
  const c=context([{transaction_id:'job'},e,{status:'processing'},{status:'success',data:{url:'https://example.com/result.mp4'}}]);const out=[];
  await execute(c,0,out);assert.deepEqual(attempts,[0,1,2]);assert.equal(out.length,1);
  assert.equal(c.calls.filter(x=>x.options.method==='POST').length,1);
@@ -73,7 +73,7 @@ test('trim exposes each time boundary once in the built editor schema',()=>{
  assert.deepEqual(end.displayOptions.show.operation,['Clip a Video']);
 });
 
-for (const [start,end] of [[NaN,3000],[0,NaN],[Infinity,3000],[0,Infinity],['1000',3000],[0,'3000'],[-1,3000],[0,0],[3000,3000],[3001,3000]]) {
+for (const [start,end] of [[NaN,3000],[0,NaN],[Infinity,3000],[0,Infinity],[-1,3000],[0,0],[3000,3000],[3001,3000]]) {
  test(`trim rejects invalid timing before HTTP: ${String(start)} to ${String(end)}`,async()=>{
   const c=context([]),original=c.getNodeParameter;
   c.getNodeParameter=(key,i,d)=>key==='start'?start:key==='end'?end:original(key,i,d);
@@ -114,13 +114,13 @@ for(const bitrate of [undefined,1500])test('highlights advanced optional bitrate
 for(const segment of [null,{start:0},{start:'0',end:500},{start:NaN,end:500},{start:0,end:Infinity}])test('highlights rejects malformed segment instead of dropping it: '+JSON.stringify(segment),async()=>{
  const {executeVideoHighlights}=require('../dist/nodes/PicsartVideo/execute/executeVideoHighlights');
  const c=context([]),original=c.getNodeParameter;
- c.getNodeParameter=(key,i,d)=>key==='trimSegments'?{segment:[{start:0,end:1000},segment,{start:2000,end:3000}]}:original(key,i,d);
+ c.getNodeParameter=(key,i,d)=>key==='highlightSegments'?{segment:[{start:0,end:1000},segment,{start:2000,end:3000}]}:original(key,i,d);
  await assert.rejects(executeVideoHighlights(c,0,[]),/Every trim segment must have finite numeric/);assert.equal(c.calls.length,0);
 });
 
 test('highlights exposes repeatable native trim segments', () => {
  const { videoHighlightsProperties } = require('../dist/nodes/PicsartVideo/properties/videoHighlightsProperties.js');
- assert.equal(videoHighlightsProperties.find(p => p.name === 'trimSegments').typeOptions.multipleValues, true);
+ assert.equal(videoHighlightsProperties.find(p => p.name === 'highlightSegments').typeOptions.multipleValues, true);
 });
 
 test('compression sends target size inside export per API contract', async () => {
@@ -131,7 +131,7 @@ test('compression sends target size inside export per API contract', async () =>
  assert.equal(out[0].json.max_size_mb,8);
 });
 
-for(const value of [0.15,0,-1,NaN,Infinity,'2']) test('compression rejects invalid size '+String(value),async()=>{
+for(const value of [0.15,0,-1,NaN,Infinity,'not-a-number']) test('compression rejects invalid size '+String(value),async()=>{
  const c=context([]),get=c.getNodeParameter;c.getNodeParameter=(k,i,d)=>k==='max_size_mb'?value:get(k,i,d);
  await assert.rejects(executeCompressVideo(c,0,[]),/positive whole number/);assert.equal(c.calls.length,0);
 });
@@ -156,7 +156,7 @@ test('effects maps existing single selection to effects array and export format'
  const c=context([{url:'https://example.com/result.mov'}]);const get=c.getNodeParameter;c.getNodeParameter=(k,i,d)=>k==='effectName'?'mnch1':k==='format'?'MOV':get(k,i,d);const output=[];await require('../dist/nodes/PicsartVideo/execute/executeVideoEffects').executeVideoEffects(c,0,output);assert.deepEqual(c.calls[0].options.body,{video_url:'https://example.com/test.mp4',effects:['mnch1'],export:{format:'MOV'}});assert.equal(output.length,1);
 });
 
-for(const [key,value] of [['fitWidth',15],['fitHeight',15],['fitWidth',NaN],['fitHeight',Infinity],['fitRatio',NaN],['fitRatio','1'],['fitBgBlur',0.5],['fitBgBlur',NaN]]) test('fit rejects invalid '+key+' '+String(value)+' before HTTP',async()=>{
+for(const [key,value] of [['fitWidth',15],['fitHeight',15],['fitWidth',NaN],['fitHeight',Infinity],['fitRatio',NaN],['fitRatio','not-a-number'],['fitBgBlur',0.5],['fitBgBlur',NaN]]) test('fit rejects invalid '+key+' '+String(value)+' before HTTP',async()=>{
  const c=context([]),get=c.getNodeParameter;c.getNodeParameter=(k,i,d)=>k===key?value:k==='mode'?'advanced':get(k,i,d);
  await assert.rejects(require('../dist/nodes/PicsartVideo/execute/executeFit').executeFit(c,0,[]),/Width|Height|Ratio|Background blur/);assert.equal(c.calls.length,0);
 });
@@ -184,7 +184,7 @@ for(const [label,code] of Object.entries({'Focal Zoom':'focalzoom','Lens Blur':'
 });
 
 for (const field of ['width','height','startX','startY']) {
- for (const value of [NaN, Infinity, -Infinity, '32', null]) {
+ for (const value of [NaN, Infinity, -Infinity, 'not-a-number', null]) {
   test(`crop rejects ${field}=${String(value)} before HTTP`, async () => {
    const c=context([]), original=c.getNodeParameter;
    c.getNodeParameter=(key,i,d)=>key===field?value:original(key,i,d);
@@ -234,4 +234,13 @@ for(const [name,execute] of videoExecutors)for(const mode of ['sync','async'])te
  const c=context(mode==='sync'?[result]:[{transaction_id:'saved-job'},result]),out=[];
  await execute(c,0,out);assert.deepEqual(out[0].json.api_response,result);assert.equal(out[0].json.videoUrl,'https://example.com/result.mp4');
  assert.equal(c.calls.filter(x=>x.options.method==='POST').length,1);assert.ok(out[0].binary.data);
+});
+
+for (const [name, execute] of videoExecutors.filter(([name]) => ['trim','compression','Crop','Fit'].includes(name))) test(name+' accepts mapped numeric strings and sends numeric values', async()=>{
+ const c=context([{transaction_id:'mapped-job'},{status:'success',data:{url:'https://example.com/result.mp4'}}]);
+ const original=c.getNodeParameter;
+ c.getNodeParameter=(key,i,d)=>{const v=original(key,i,d);return typeof v==='number'?String(v):v;};
+ await execute(c,0,[]);
+ const body=c.calls[0].options.body;
+ for(const key of ['start','end','width','height','max_size_mb','ratio']) if(key in body) assert.equal(typeof body[key],'number',key);
 });

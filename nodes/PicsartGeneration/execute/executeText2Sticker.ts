@@ -1,3 +1,4 @@
+import { httpStatus } from '../../httpStatus';
 import { waitBeforeGenerationPoll } from './pollDelay';
 import { picsartCredentialType } from '../../authentication';
 import type { IExecuteFunctions, INodeExecutionData } from 'n8n-workflow';
@@ -152,7 +153,7 @@ export async function executeText2Sticker(
 					pollAttempts++;
 				} catch (error: any) {
 					// If it's a 404, the transaction might not be ready yet
-					if (error.statusCode === 404 || error.response?.status === 404) {
+					if (httpStatus(error) === 404) {
 						pollAttempts++;
 						continue;
 					}

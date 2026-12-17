@@ -1,3 +1,5 @@
+import { numericInput } from '../../numericInput';
+import { httpStatus } from '../../httpStatus';
 import { submissionResult } from './submissionResult';
 import { NodeApiError, type JsonObject } from 'n8n-workflow';
 import { videoOutputMetadata } from './outputMetadata';
@@ -17,10 +19,10 @@ export async function executeCrop(
 	returnData: INodeExecutionData[],
 ): Promise<void> {
 	const videoUrl = context.getNodeParameter('videoUrl', itemIndex) as string;
-	const width = context.getNodeParameter('width', itemIndex) as number;
-	const height = context.getNodeParameter('height', itemIndex) as number;
-	const startX = context.getNodeParameter('startX', itemIndex, 0) as number;
-	const startY = context.getNodeParameter('startY', itemIndex, 0) as number;
+	const width = numericInput(context.getNodeParameter('width', itemIndex));
+	const height = numericInput(context.getNodeParameter('height', itemIndex));
+	const startX = numericInput(context.getNodeParameter('startX', itemIndex, 0));
+	const startY = numericInput(context.getNodeParameter('startY', itemIndex, 0));
 	const mode = context.getNodeParameter('mode', itemIndex, 'simple') as string;
 	const format = mode === 'advanced'
 		? (context.getNodeParameter('cropExportFormat', itemIndex, 'MP4') as string)
@@ -149,7 +151,7 @@ export async function executeCrop(
 				);
 			} catch (err: unknown) {
 				const httpErr = err as HttpError;
-				if (httpErr.statusCode === 404 || httpErr.response?.status === 404) {
+				if (httpStatus(httpErr) === 404) {
 					pollAttempts++;
 					continue;
 				}

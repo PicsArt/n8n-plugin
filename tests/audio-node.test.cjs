@@ -90,7 +90,7 @@ test('completed result returns actual media without authenticated CDN request',a
 });
 test('continue on fail preserves pairing for following items',async()=>{
  const ctx=context([{operation:'generate_music',model:'bad',prompt:'x'},{operation:'generate_music',model:'lyria-3-pro',prompt:'Piano'}],[accepted,completed],true);
- const out=await node.execute.call(ctx);assert.equal(out[0].length,2);assert.ok(out[0][0].json.error);assert.deepEqual(out[0][1].pairedItem,{item:1});
+ const out=await node.execute.call(ctx);assert.equal(out[0].length,2);assert.ok(out[0][0].json.error);assert.ok(out[0][0].error instanceof Error);assert.deepEqual(out[0][1].pairedItem,{item:1});
 });
 test('forms expose creative inputs and place optional controls in Advanced',()=>{
  const props=node.description.properties;

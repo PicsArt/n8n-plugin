@@ -1,3 +1,4 @@
+import { numericInput } from '../../numericInput';
 import { picsartCredentialType } from '../../authentication';
 import type { IExecuteFunctions, INodeExecutionData } from 'n8n-workflow';
 import { NodeOperationError } from 'n8n-workflow';
@@ -12,11 +13,11 @@ export async function executeText2Video(
 	returnData: INodeExecutionData[],
 ): Promise<void> {
 	const prompt = context.getNodeParameter('text2VideoPrompt', itemIndex) as string;
-	const width = context.getNodeParameter('text2VideoWidth', itemIndex, 1024) as number;
-	const height = context.getNodeParameter('text2VideoHeight', itemIndex, 1024) as number;
+	const width = numericInput(context.getNodeParameter('text2VideoWidth', itemIndex, 1024));
+	const height = numericInput(context.getNodeParameter('text2VideoHeight', itemIndex, 1024));
 	const quality = context.getNodeParameter('text2VideoQuality', itemIndex, '480p') as string;
 	const audio = context.getNodeParameter('text2VideoAudio', itemIndex, false) as boolean;
-	const videoLength = context.getNodeParameter('text2VideoLength', itemIndex, 3) as number;
+	const videoLength = numericInput(context.getNodeParameter('text2VideoLength', itemIndex, 3));
 	const model = context.getNodeParameter('text2VideoModel', itemIndex) as string;
 
 	if (!prompt?.trim()) {

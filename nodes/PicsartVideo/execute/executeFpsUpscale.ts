@@ -1,3 +1,4 @@
+import { httpStatus } from '../../httpStatus';
 import { submissionResult } from './submissionResult';
 import { NodeApiError, type JsonObject } from 'n8n-workflow';
 import { picsartCredentialType } from '../../authentication';
@@ -88,7 +89,7 @@ export async function executeFpsUpscale(
 					);
 				} catch (err: unknown) {
 					const httpErr = err as HttpError;
-				if (httpErr.statusCode === 404 || httpErr.response?.status === 404) {
+				if (httpStatus(httpErr) === 404) {
 						pollAttempts++;
 						continue;
 					}
