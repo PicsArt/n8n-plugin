@@ -63,7 +63,7 @@ export const unifiedVideoProperties: INodeProperties[] = [
 		type: 'string',
 		default: '',
 		required: true,
-		description: 'Retrieve an existing task without submitting another generation request',
+		description: 'Retrieve an existing audio or video AI task without submitting another generation. For video editing transactions, use Get Video Processing Result.',
 		displayOptions: { show: { operation: ['modelVideoResult'] } },
 	},
 	{

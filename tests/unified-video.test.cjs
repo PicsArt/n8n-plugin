@@ -8,6 +8,19 @@ const node=new PicsartGeneration();
 const accepted={status:'success',response:{id:'saved',status:'ACCEPTED'}};
 const items=[{url:'https://example.com/video.mp4',kind:'video'},{url:'https://example.com/frame.png',kind:'image'}];
 const done={status:'success',response:{id:'saved',status:'COMPLETED',result:{url:items[0].url,items,model:'seedance-2.5'},usage:3}};
+test('general recovery is discoverable in audio and video without changing stored operation keys',()=>{
+ for(const resource of ['audio','video']){
+  const selector=node.description.properties.find(p=>p.name==='operation'&&p.displayOptions?.show?.resource?.includes(resource));
+  a.equal(selector.options.find(o=>o.value==='modelVideoResult').name,'Get Task Result');
+ }
+});
+test('general recovery returns every audio preview and paired metadata without a submission',async()=>{
+ const previews=[{url:'https://example.com/one.mp3',metadata:{generatedVoiceId:'one'}},{url:'https://example.com/two.mp3',metadata:{generatedVoiceId:'two'}}];
+ const response={status:'success',response:{id:'saved',status:'COMPLETED',result:{items:previews}}};
+ const c=context({resource:'audio',operation:'modelVideoResult',authentication:'oAuth2',videoModelTaskId:'saved',videoModelPolls:1},[response]);
+ const output=await node.execute.call(c);
+ a.equal(c.calls.length,1);a.equal(c.calls[0].options.method,'GET');a.deepEqual(output[0][0].json.items,previews);a.deepEqual(output[0][0].json.urls,previews.map(x=>x.url));a.deepEqual(output[0][0].json.api_response,response);
+});
 function context(params,responses=[],keepGoing=false){for(const [k,spec] of Object.entries(videoSchemas[params.videoModel]||{}))if(spec.required&&params[videoParametersKey(params.videoModel)]?.[k]!==undefined)params[videoRequiredKey(params.videoModel,k)]=params[videoParametersKey(params.videoModel)][k];const calls=[];return {calls,getInputData:()=>[{json:{}}],getNodeParameter:(key,i,fallback)=>params[key]??fallback,getNode:()=>({name:'Generation',type:'test',typeVersion:2,parameters:params}),continueOnFail:()=>keepGoing,helpers:{httpRequestWithAuthentication:async(credential,options)=>{calls.push({credential,options});if(!responses.length)throw Error('Unexpected HTTP');const r=responses.shift();if(r instanceof Error)throw r;return r;}}};}
 const examples={
  'seedance-2.5':{prompt:'A blue cup',duration:4},

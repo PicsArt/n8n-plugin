@@ -77,14 +77,14 @@ const generationOperation: INodeProperties = {
 						'Generate one video per request from a source image and prompt. Output duration, resolution, and audio depend on the selected model.',
 				},
  {name:'Generate Video With Model',value:'modelVideo',action:'Generate video with a model',description:'Generate a video with a supported Picsart model and return the completed media URL'},
- {name:'Retrieve Model Video',value:'modelVideoResult',action:'Retrieve a model video',description:'Retrieve a saved video generation task and return its completed media URLs'},
+ {name:'Get Task Result',value:'modelVideoResult',action:'Get a task result',description:'Retrieve the media result of a Picsart audio or video AI task. Wait for completion using the saved task ID, without submitting another generation.'},
 			],
 				default: 'text2Image',
 			};
 
 const mediaOperations: Record<string, string[]> = {
  image: ['Edit Image with Prompt', 'text2Image', 'text2Sticker'],
- audio: ['Generate Music/Sound from Prompt', 'Generate Speech from Prompt'],
+ audio: ['Generate Music/Sound from Prompt', 'Generate Speech from Prompt', 'modelVideoResult'],
  video: ['Generate Video from Prompt', 'Generate Video from Prompt and Image', 'modelVideo', 'modelVideoResult'],
 };
 const groupedOperations: INodeProperties[] = Object.entries(mediaOperations).map(([resource, values]) => ({
