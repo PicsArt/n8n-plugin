@@ -31,18 +31,25 @@ test('dimension-only, corrupt and truncated PNGs never report size success',()=>
 
 test('result identity rejects missing or unrelated tasks before media download',async()=>{for(const id of [undefined,null,'other-job',' existing/job']){const c=ctx(retrieval,[{status:'success',response:{id,status:'COMPLETED',result:{data:[{url:'https://example.com/result.png'}]}}}]);await a.rejects(node.execute.call(c),/does not match/);a.equal(c.calls.length,1);a.equal(c.downloads.length,0);}});
 
-test('generation rejects wrong dimensions and retains accepted job without regeneration',async()=>{
+test('generation preserves a mismatched completed image for review without regeneration',async()=>{
  for(const keep of [false,true]){
   const c=ctx(basic,[accepted('saved-mismatch'),{status:'success',response:{id:'saved-mismatch',status:'COMPLETED',result:{data:[{url:'https://example.com/result.png'}]}}}],png(1184,880),keep);
-  if(keep){const out=await node.execute.call(c);a.ok(out[0][0].error instanceof Error);const row=out[0][0].json;a.equal(row.completed,false);a.equal(row.automatic_resubmission_allowed,false);a.match(row.error,/1184 x 880, expected 300 x 250/);a.equal(row.accepted_tasks[0].task_id,'saved-mismatch');a.equal(row.image_url,undefined);}
-  else await a.rejects(node.execute.call(c),e=>/dimensions do not match/.test(e.message)&&/saved-mismatch/.test(e.message)&&/do not submit it again/.test(e.message));
+  const out=await node.execute.call(c),item=out[0][0],row=item.json;
+  a.equal(item.error,undefined);a.equal(row.completed,true);a.equal(row.size_match,false);
+  a.equal(row.image_url,'https://example.com/result.png');a.equal(row.task_id,'saved-mismatch');
+  a.equal(row.requested_width,300);a.equal(row.requested_height,250);a.equal(row.actual_width,1184);a.equal(row.actual_height,880);a.equal(row.review_required,true);
   a.equal(c.calls.filter(x=>x.options.method==='POST').length,1);a.equal(c.calls.filter(x=>x.options.method==='GET').length,1);a.equal(c.downloads.length,1);
  }
 });
 
-test('batch dimension failure preserves all accepted sizes and stops completion polling',async()=>{
- const c=ctx({...basic,operation:'create_ai_image_size_variants',target_sizes:['300x250','728x90']},[accepted('first-size'),accepted('second-size'),{status:'success',response:{id:'first-size',status:'COMPLETED',result:{data:[{url:'https://example.com/result.png'}]}}}],png(1024,1024),true);
- const out=await node.execute.call(c);a.ok(out[0][0].error instanceof Error);const row=out[0][0].json;
- a.equal(row.completed,false);a.deepEqual(row.accepted_tasks.map(t=>[t.task_id,t.requested_width,t.requested_height]),[['first-size',300,250],['second-size',728,90]]);
- a.equal(c.calls.filter(x=>x.options.method==='POST').length,2);a.equal(c.calls.filter(x=>x.options.method==='GET').length,1);a.equal(row.automatic_resubmission_allowed,false);
+test('batch reads every paid result despite dimension mismatches and preserves each image',async()=>{
+ for(const keep of [false,true]){
+  const completed=id=>({status:'success',response:{id,status:'COMPLETED',result:{data:[{url:'https://example.com/'+id+'.png'}]}}});
+  const c=ctx({...basic,operation:'create_ai_image_size_variants',target_sizes:['300x250','728x90']},[accepted('first-size'),accepted('second-size'),completed('first-size'),completed('second-size')],png(1024,1024),keep);
+  const out=await node.execute.call(c);
+  a.equal(out[0].length,2);
+  a.deepEqual(out[0].map(x=>[x.json.task_id,x.json.requested_width,x.json.requested_height]),[['first-size',300,250],['second-size',728,90]]);
+  for(const item of out[0]){a.equal(item.error,undefined);a.equal(item.json.completed,true);a.equal(item.json.size_match,false);a.equal(item.json.review_required,true);a.equal(item.json.image_url,'https://example.com/'+item.json.task_id+'.png');}
+  a.equal(c.calls.filter(x=>x.options.method==='POST').length,2);a.equal(c.calls.filter(x=>x.options.method==='GET').length,2);a.equal(c.downloads.length,2);
+ }
 });

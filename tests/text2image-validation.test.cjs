@@ -23,7 +23,7 @@ function fixture(overrides) {
 for (const key of ['width', 'height', 'count']) {
   const minimum = key === 'count' ? 1 : 64;
   const maximum = key === 'count' ? 10 : 1024;
-  for (const [label, value] of Object.entries({ below: minimum - 1, above: maximum + 1, nan: NaN, infinity: Infinity, string: key === 'count' ? '1x' : String(minimum), null: null })) {
+  for (const [label, value] of Object.entries({ below: minimum - 1, above: maximum + 1, nan: NaN, infinity: Infinity, string: '1x', blank: ' ', boolean: true, container: [], null: null })) {
     test(`${key} rejects ${label} before HTTP`, async () => {
       const { context, calls } = fixture({ [key]: value });
       await assert.rejects(executeText2Image(context, 0, []), /must be a finite number/);
@@ -58,3 +58,13 @@ test('editor dimension bounds match the documented request bounds', () => {
     assert.equal(field.default, 1024);
   }
 });
+
+for (const values of [{width:'1024',height:'1024',count:'2'},{width:' 64 ',height:'512',count:'1'}]) {
+  test('mapped numeric text produces numeric dimensions and completed images: '+JSON.stringify(values), async()=>{
+    const {context,calls}=fixture(values),output=[];
+    await executeText2Image(context,0,output);
+    for(const key of ['width','height','count']) assert.equal(calls[0].body[key],Number(values[key]));
+    assert.equal(calls.length,2);
+    assert.match(JSON.stringify(output),/https:\/\/example.com\/image.png/);
+  });
+}

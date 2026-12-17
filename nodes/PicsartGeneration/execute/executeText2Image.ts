@@ -13,8 +13,8 @@ export async function executeText2Image(
 ): Promise<void> {
 	// Get parameters
 	const prompt: string = context.getNodeParameter('prompt', itemIndex) as string;
-	const width: number = context.getNodeParameter('width', itemIndex, 1024) as number;
-	const height: number = context.getNodeParameter('height', itemIndex, 1024) as number;
+	const width = numericInput(context.getNodeParameter('width', itemIndex, 1024));
+	const height = numericInput(context.getNodeParameter('height', itemIndex, 1024));
 	const count = numericInput(context.getNodeParameter('count', itemIndex, 1));
 	const model: string = context.getNodeParameter('model', itemIndex, 'urn:air:sdxl:model:fluxai:flux_kontext_max@1') as string;
 	// Polling configuration (hardcoded, not exposed to user)
