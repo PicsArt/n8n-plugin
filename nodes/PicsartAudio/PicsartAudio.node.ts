@@ -559,6 +559,15 @@ const formSchemas = [
 		operations: [operation],
 	})),
 ];
+// Keep legacy values in n8n's resolved node parameters so an explicit upgrade
+// cannot silently discard a saved voice and submit with provider defaults.
+properties.push({
+	displayName: 'Legacy Advanced Settings',
+	name: 'advanced',
+	type: 'hidden',
+	default: {},
+	displayOptions: { show: { '@version': [2] } },
+});
 for (const { model, schema, operations } of formSchemas) {
 	const advanced: INodeProperties[] = [];
 	for (const [key, spec] of Object.entries(schema)) {
@@ -770,7 +779,7 @@ export class PicsartAudio implements INodeType {
 				const savedLegacyAdvanced = this.getNode().parameters.advanced;
 				if (scopedAdvanced && savedLegacyAdvanced && Object.keys(savedLegacyAdvanced).length)
 					throw new ApplicationError(
-						'This node has legacy Advanced settings. Keep node version 1, or remove the legacy settings and configure Advanced for the selected model before running version 2. No request was submitted.',
+						'This node has legacy Advanced settings. Keep node version 1, or create a new version 2 node and configure Advanced for the selected model. No request was submitted.',
 					);
 				const params: Record<string, unknown> = {
 					...(scopedAdvanced

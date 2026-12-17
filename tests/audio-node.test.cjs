@@ -283,7 +283,7 @@ function versionTwoContext(parameters) {
  const resolved = NodeHelpers.getNodeParameters(node.description.properties, parameters, true, false,
   {name:'Audio', type:'picsartAudio', typeVersion:2, parameters});
  const ctx = context([resolved], [accepted, completed]);
- ctx.getNode = () => ({name:'Audio',type:'picsartAudio',typeVersion:2,parameters});
+ ctx.getNode = () => ({name:'Audio',type:'picsartAudio',typeVersion:2,parameters:resolved});
  return ctx;
 }
 function advancedKey(model, operation) {
@@ -317,4 +317,11 @@ test('version 2 separates Seed modes and preserves explicit false values',async(
  const speech=advancedKey('seed-audio-1.5','text_to_speech'),dubbing=advancedKey('seed-audio-1.5','dub_audio');assert.notEqual(speech,dubbing);
  const ctx=versionTwoContext({operation:'dub_audio',model:'seed-audio-1.5',videoUrl:'https://example.com/video.mp4',[speech]:{duration:5},[dubbing]:{includeVideoAndSubtitles:false,targetLanguage:'pt-BR'}});
  await node.execute.call(ctx);assert.equal(ctx.calls[0].options.body.params.params.includeVideoAndSubtitles,false);assert.equal(ctx.calls[0].options.body.params.params.duration,undefined);
+});
+test('version 2 native guard fixture has a second pre-HTTP guard if legacy metadata is absent',async()=>{
+ for(const advanced of [{voiceId:'JBFqnCBsd6RMkjVDRZzb'},{}]){
+  const ctx=versionTwoContext({operation:'text_to_speech',model:'qwen-audio-3.1-tts-flash',prompt:'',advanced});
+  await assert.rejects(node.execute.call(ctx),Object.keys(advanced).length?/legacy Advanced settings/:/Missing prompt/);
+  assert.equal(ctx.calls.length,0);
+ }
 });

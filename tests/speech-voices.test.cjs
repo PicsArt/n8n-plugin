@@ -20,8 +20,8 @@ for(const bad of [{status:'success',response:{status:'IN_PROGRESS'}},envelope([{
  await assert.rejects(speechVoices(async()=>bad,'qwen-audio-3.1-tts-flash'));
 });
 const {PicsartAudio}=require('../dist/nodes/PicsartAudio/PicsartAudio.node.js');
-for(const model of ['seed-tts-3.0','qwen-audio-3.1-tts-flash'])test(model+' native option method uses OAuth and preserves voice IDs',async()=>{
- const node=new PicsartAudio();const advanced=node.description.properties.find(p=>p.name==='advanced'&&p.displayOptions.show.model.includes(model));const voice=advanced.options.find(p=>p.name==='voiceId');
+for(const version of [1,2])for(const model of ['seed-tts-3.0','qwen-audio-3.1-tts-flash'])test(model+' v'+version+' native option method uses OAuth and preserves voice IDs',async()=>{
+ const node=new PicsartAudio();const advanced=node.description.properties.find(p=>p.type==='collection'&&p.displayOptions?.show?.model?.includes(model)&&p.displayOptions.show['@version'].includes(version));const voice=advanced.options.find(p=>p.name==='voiceId');
  assert.equal(voice.type,'options');assert.equal(voice.typeOptions.loadOptionsMethod,'getSpeechVoices');assert.deepEqual(voice.typeOptions.loadOptionsDependsOn,['model']);
  let calls=0;const context={getCurrentNodeParameter:()=>model,helpers:{httpRequestWithAuthentication:async(credential,options)=>{calls++;assert.equal(credential,'picsartOAuth2Api');assert.ok(options.url.endsWith('/catalog/voices/execute'));return envelope([{id:voice.default,name:'Default voice',tags:['en']}]);}}};
  const options=await node.methods.loadOptions.getSpeechVoices.call(context);assert.equal(calls,1);assert.deepEqual(options,[{name:'Default voice (en)',value:voice.default}]);
