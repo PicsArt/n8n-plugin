@@ -898,7 +898,10 @@ export class PicsartAudio implements INodeType {
 				}
 				if (this.continueOnFail())
 					outputs.push({
- error: new NodeOperationError(this.getNode(), error as Error, { itemIndex: i }),
+ error: new NodeOperationError(this.getNode(),
+                            (error instanceof Error ? error.message : 'Audio operation failed') +
+                            (savedTaskId ? ` Saved task ID: ${savedTaskId}. Retrieve this existing task; do not automatically resubmit generation.` : ambiguousRecovery ? ` ${ambiguousRecovery}` : ''),
+                            { itemIndex: i }),
 						json: {
 							error: error instanceof Error ? error.message : 'Audio operation failed',
 							...(ambiguousRecovery

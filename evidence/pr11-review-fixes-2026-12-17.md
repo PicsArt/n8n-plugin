@@ -13,3 +13,9 @@ Validation: build and lint passed; 652 local/mock regressions passed. Tests use 
 Packaged validation: the npm archive was loaded with n8n 2.45.6 in a disposable network-disabled container. Three compatibility checks passed using its installed n8n-workflow: legacy Highlights parameter loading, numeric input guards, actual NodeApiError status recognition. This is packaged/runtime compatibility evidence, not live Picsart output verification or a full engine routing execution. No paid requests, live workflows or account changes.
 
 Publication: not published. Push to PR #11 preserves its normal review/CI requirements.
+
+## Native error-output follow-up
+
+Actual n8n 2.45.6 workflow execution revealed that `normalizeNodeErrors` replaces an error item's JSON with `{error: item.error.message}` before branch routing. The marker fix correctly routed errors, but recovery fields in JSON alone did not survive. Audio and unified video now include the saved task ID and recovery instructions in the top-level error message. AI Resize includes all accepted task receipts and a no-resubmission instruction there as well. Normal continue-on-fail JSON fields remain available when the runtime preserves them; error-branch consumers on 2.45.6 should use the retained error message.
+
+`validate-native-error-routing.py` executes three inactive packaged-node workflows in an isolated network-disabled n8n 2.45.6 container with synthetic OAuth credentials and failed fixture jobs. All passed: Audio retrieval, AI Resize generation/polling, unified video retrieval. In each case the success branch did not execute, the failure branch executed, and its message retained the accepted task ID and no-resubmission instruction. Request counts were GET only for retrieval and exactly one POST plus polling for resize. No live requests or credits. The full 652-test regression suite, build and lint also passed after this follow-up.

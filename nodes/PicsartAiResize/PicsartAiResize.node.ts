@@ -408,7 +408,7 @@ export class PicsartAiResize implements INodeType {
 					(accepted.length ? ' Saved accepted tasks: ' + JSON.stringify(accepted) : '');
 				if (this.continueOnFail()) {
 					output.push({
- error: new NodeOperationError(this.getNode(), message, { itemIndex: i }),
+ error: new NodeOperationError(this.getNode(), message + (accepted.length ? ' Retrieve the saved tasks; do not automatically resubmit generation.' : ''), { itemIndex: i }),
 						json: {
 							error: message,
 							accepted_tasks: accepted,

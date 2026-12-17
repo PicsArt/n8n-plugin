@@ -343,7 +343,10 @@ export async function executeModelVideo(
 			);
 		if (context.continueOnFail())
 			outputs.push({
- error: new NodeOperationError(context.getNode(), error as Error, { itemIndex }),
+ error: new NodeOperationError(context.getNode(),
+                    (error instanceof Error ? error.message : 'Video operation failed') +
+                    (id ? ` Saved task ID: ${id}. ${recovery}` : submissionAttempted ? ` ${recovery}` : ''),
+                    { itemIndex }),
 				json: {
 					error: error instanceof Error ? error.message : 'Video operation failed',
 					...(id ? { task_id: id, completed: false, recovery } : {}),
