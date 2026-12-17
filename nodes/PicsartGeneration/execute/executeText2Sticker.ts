@@ -1,3 +1,4 @@
+import { numericInput } from '../../numericInput';
 import { httpStatus } from '../../httpStatus';
 import { waitBeforeGenerationPoll } from './pollDelay';
 import { picsartCredentialType } from '../../authentication';
@@ -14,7 +15,7 @@ export async function executeText2Sticker(
 	const prompt: string = context.getNodeParameter('prompt', itemIndex) as string;
 	const width: number = context.getNodeParameter('width', itemIndex, 1024) as number;
 	const height: number = context.getNodeParameter('height', itemIndex, 1024) as number;
-	const count: number = context.getNodeParameter('count', itemIndex, 2) as number;
+	const count = numericInput(context.getNodeParameter('count', itemIndex, 2));
 	const model: string = context.getNodeParameter('model', itemIndex, 'urn:air:sdxl:model:fluxai:flux_kontext_max@1') as string;
 	
 	// Polling configuration (hardcoded, not exposed to user)
@@ -48,10 +49,10 @@ export async function executeText2Sticker(
 	}
 
 	// Validate count
-	if (count < 1 || count > 10) {
+	if (!Number.isInteger(count) || count < 1 || count > 10) {
 		throw new NodeOperationError(
 			context.getNode(),
-			'Count must be between 1 and 10',
+			'Count must be an integer between 1 and 10',
 			{ itemIndex }
 		);
 	}

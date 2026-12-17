@@ -23,7 +23,7 @@ function fixture(overrides) {
 for (const key of ['width', 'height', 'count']) {
   const minimum = key === 'count' ? 1 : 64;
   const maximum = key === 'count' ? 10 : 1024;
-  for (const [label, value] of Object.entries({ below: minimum - 1, above: maximum + 1, nan: NaN, infinity: Infinity, string: String(minimum), null: null })) {
+  for (const [label, value] of Object.entries({ below: minimum - 1, above: maximum + 1, nan: NaN, infinity: Infinity, string: key === 'count' ? '1x' : String(minimum), null: null })) {
     test(`${key} rejects ${label} before HTTP`, async () => {
       const { context, calls } = fixture({ [key]: value });
       await assert.rejects(executeText2Image(context, 0, []), /must be a finite number/);
