@@ -20,7 +20,7 @@ export async function executeText2Image(
 	const maxPollAttempts: number = 600;
 
 	// Validate prompt
-	if (!prompt || prompt.trim().length === 0) {
+	if (typeof prompt !== 'string' || prompt.trim().length === 0) {
 		throw new NodeOperationError(
 			context.getNode(),
 			'Prompt is required and cannot be empty',
@@ -29,27 +29,27 @@ export async function executeText2Image(
 	}
 
 	// Validate dimensions
-	if (width < 1 || width > 1024) {
+	if (!Number.isFinite(width) || width < 64 || width > 1024) {
 		throw new NodeOperationError(
 			context.getNode(),
-			'Width must be between 1 and 1024 pixels',
+			'Width must be a finite number between 64 and 1024 pixels',
 			{ itemIndex }
 		);
 	}
 
-	if (height < 1 || height > 1024) {
+	if (!Number.isFinite(height) || height < 64 || height > 1024) {
 		throw new NodeOperationError(
 			context.getNode(),
-			'Height must be between 1 and 1024 pixels',
+			'Height must be a finite number between 64 and 1024 pixels',
 			{ itemIndex }
 		);
 	}
 
 	// Validate count
-	if (count < 1 || count > 10) {
+	if (!Number.isFinite(count) || count < 1 || count > 10) {
 		throw new NodeOperationError(
 			context.getNode(),
-			'Count must be between 1 and 10',
+			'Count must be a finite number between 1 and 10',
 			{ itemIndex }
 		);
 	}

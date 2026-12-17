@@ -25,7 +25,7 @@ export const text2ImageProperties: INodeProperties[] = [
 		default: 1024,
 		description: 'Width of the generated image in pixels (max 1024)',
 		typeOptions: {
-			minValue: 1,
+			minValue: 64,
 			maxValue: 1024,
 		},
 		displayOptions: {
@@ -41,7 +41,7 @@ export const text2ImageProperties: INodeProperties[] = [
 		default: 1024,
 		description: 'Height of the generated image in pixels (max 1024)',
 		typeOptions: {
-			minValue: 1,
+			minValue: 64,
 			maxValue: 1024,
 		},
 		displayOptions: {
