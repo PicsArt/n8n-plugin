@@ -118,8 +118,8 @@ function https(value: unknown): string {
 	return value;
 }
 function taskId(id: unknown): string {
-	if (typeof id !== 'string' || !id.trim() || id.length > 512)
-		throw new ApplicationError('A saved task ID of 1–512 characters is required.');
+	if (typeof id !== 'string' || !id.length || id.length > 512 || /[^A-Za-z0-9_-]/.test(id))
+		throw new ApplicationError('A saved task ID must contain 1–512 letters, numbers, hyphens or underscores, not a URL or path.');
 	return id;
 }
 export function prepareVideoParams(model: string, input: unknown): Record<string, unknown> {

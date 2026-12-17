@@ -80,8 +80,8 @@ test('explicit final parameters and ordered media are preserved',()=>{
 test('unconfirmed submission is never described as accepted',async()=>{
  const c=context({authentication:'oAuth2',videoModel:'seedance-2.5'},[{status:'success',response:{}}],true);const out=[];await executeModelVideo(c,0,out);a.equal(out[0].json.task_id,undefined);a.match(out[0].json.error,/not confirmed/);a.equal(c.calls.length,1);
 });
-test('recovery accepts maximum ID length and encodes path safely',async()=>{
- const id='x'.repeat(510)+'/a';const c=context({},[{status:'success',response:{...done.response,id}}]);await waitForModelVideo(c,id,1);a.ok(c.calls[0].options.url.includes('%2Fa/result'));
+test('recovery accepts maximum valid ID length without changing it',async()=>{
+ const id='x'.repeat(510)+'_a';const c=context({},[{status:'success',response:{...done.response,id}}]);await waitForModelVideo(c,id,1);a.ok(c.calls[0].options.url.endsWith('/'+id+'/result'));
 });
 test('unified video operations are selectable in both node versions and defaults stay unchanged',()=>{
  const selectors=node.description.properties.filter(p=>p.name==='operation');

@@ -715,8 +715,8 @@ export class PicsartAudio implements INodeType {
 				const operation = this.getNodeParameter('operation', i) as string;
 				if (operation === 'get_audio_result') {
 					const id = this.getNodeParameter('taskId', i) as string;
-					if (typeof id !== 'string' || !id.trim() || id.length > 512)
-						throw new ApplicationError('A saved task ID is required.');
+					if (typeof id !== 'string' || !id.length || id.length > 512 || /[^A-Za-z0-9_-]/.test(id))
+						throw new ApplicationError('A saved task ID must contain 1–512 letters, numbers, hyphens or underscores, not a URL or path.');
 					savedTaskId = id;
 					const envelope = await this.helpers.httpRequestWithAuthentication.call(
 						this,

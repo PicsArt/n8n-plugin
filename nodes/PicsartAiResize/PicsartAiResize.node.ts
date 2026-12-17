@@ -236,8 +236,8 @@ export class PicsartAiResize implements INodeType {
 				const operation = this.getNodeParameter('operation', i) as string;
 				if (operation === 'get_ai_resize_result') {
 					const id = this.getNodeParameter('task_id', i) as string;
-					if (typeof id !== 'string' || !id.trim() || id !== id.trim() || id.length > 512)
-						throw Error('Use the exact accepted task ID');
+					if (typeof id !== 'string' || !id.length || id.length > 512 || /[^A-Za-z0-9_-]/.test(id))
+						throw Error('Use the exact accepted task ID: 1–512 letters, numbers, hyphens or underscores, not a URL or path');
 					const requested = size(
 						this.getNodeParameter('requested_width', i),
 						this.getNodeParameter('requested_height', i),

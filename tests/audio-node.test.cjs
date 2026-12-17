@@ -78,8 +78,8 @@ for(const item of [
  const ctx=context([item],[]);await assert.rejects(node.execute.call(ctx));assert.equal(ctx.calls.length,0);
 });
 test('pending result suppresses stale media and encodes task id',async()=>{
- const ctx=context([{operation:'get_audio_result',taskId:'a/b'}],[{status:'success',response:{status:'PROCESSING',result:{url:'https://example.com/old.mp3'}}}]);
- const out=await node.execute.call(ctx);assert.ok(ctx.calls[0].options.url.endsWith('/a%2Fb/result'));assert.equal(ctx.calls[0].options.method,'GET');assert.equal(out[0][0].json.url,undefined);
+ const ctx=context([{operation:'get_audio_result',taskId:'a_b-1'}],[{status:'success',response:{status:'PROCESSING',result:{url:'https://example.com/old.mp3'}}}]);
+ const out=await node.execute.call(ctx);assert.ok(ctx.calls[0].options.url.endsWith('/a_b-1/result'));assert.equal(ctx.calls[0].options.method,'GET');assert.equal(out[0][0].json.url,undefined);
 });
 for(const response of [{status:'FAILED',result:{url:'https://example.com/old.mp3'}},{status:'COMPLETED'},{status:'UNKNOWN'}])test('rejects unusable result '+response.status,async()=>{
  const ctx=context([{operation:'get_audio_result',taskId:'x'}],[{status:'success',response}]);await assert.rejects(node.execute.call(ctx));assert.equal(ctx.calls.length,1);

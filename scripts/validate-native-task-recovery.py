@@ -38,7 +38,10 @@ previews = [{'url': 'https://fixture.invalid/one.mp3', 'metadata': {'generatedVo
 cases = [('audio', 'audio', 'COMPLETED', {'items': previews}, 'saved-task'),
          ('video', 'video', 'COMPLETED', {'url': 'https://fixture.invalid/video.mp4'}, 'saved-task'),
          ('mismatch', 'audio', 'COMPLETED', {'items': previews}, 'different-task'),
-         ('expiry', 'audio', 'IN_PROGRESS', {'items': previews}, 'saved-task')]
+         ('expiry', 'audio', 'IN_PROGRESS', {'items': previews}, 'saved-task'),
+         ('invalidGeneral', 'audio', 'IN_PROGRESS', {}, 'saved-task'),
+         ('invalidAudio', 'audio', 'IN_PROGRESS', {}, 'saved-task'),
+         ('invalidResize', 'audio', 'IN_PROGRESS', {}, 'saved-task')]
 results = []
 with tempfile.TemporaryDirectory(prefix='picsart-task-recovery-') as tmp:
     t = pathlib.Path(tmp)
@@ -50,6 +53,16 @@ with tempfile.TemporaryDirectory(prefix='picsart-task-recovery-') as tmp:
             {'id': 'start', 'name': 'Start', 'type': 'n8n-nodes-base.manualTrigger', 'typeVersion': 1, 'position': [0, 0], 'parameters': {}},
             {'id': 'subject', 'name': 'Subject', 'type': '@picsart/n8n-nodes-picsart-creative-apis.picsartGeneration', 'typeVersion': 2, 'position': [300, 0], 'parameters': {'resource': resource, 'operation': 'modelVideoResult', 'authentication': 'oAuth2', 'videoModelTaskId': 'saved-task', 'videoModelPolls': 2}, 'credentials': {'picsartOAuth2Api': {'id': 'SyntheticOnly', 'name': 'Synthetic only'}}}
         ], 'connections': {'Start': {'main': [[{'node': 'Subject', 'type': 'main', 'index': 0}]]}}, 'settings': {'executionOrder': 'v1'}})
+    for workflow in workflows:
+        key = workflow['id'].removeprefix('TaskRecovery')
+        subject = workflow['nodes'][1]
+        if key == 'invalidGeneral': subject['parameters']['videoModelTaskId'] = '../invalid-task'
+        elif key == 'invalidAudio':
+            subject['type'] = '@picsart/n8n-nodes-picsart-creative-apis.picsartAudio'
+            subject['parameters'] = {'operation':'get_audio_result','taskId':'../invalid-task'}
+        elif key == 'invalidResize':
+            subject['type'] = '@picsart/n8n-nodes-picsart-creative-apis.picsartAiResize'
+            subject['parameters'] = {'operation':'get_ai_resize_result','task_id':'../invalid-task','requested_width':300,'requested_height':250}
     (t/'workflows.json').write_text(json.dumps(workflows))
     try:
         run('run', '--pull', 'never', '-d', '--name', name, '--network', 'none', '--tmpfs', '/home/node/.n8n:uid=1000,gid=1000,mode=0700', '--mount', f'type=bind,src={archive},dst=/tmp/candidate.tgz,readonly', '-e', 'NODE_PATH=/usr/local/lib/node_modules/n8n/node_modules', '-e', 'N8N_DIAGNOSTICS_ENABLED=false', '-e', 'N8N_VERSION_NOTIFICATIONS_ENABLED=false', '--entrypoint', '/bin/sh', image, '-c', 'sleep 600')
@@ -65,7 +78,7 @@ with tempfile.TemporaryDirectory(prefix='picsart-task-recovery-') as tmp:
             execution = subprocess.run(['docker', 'exec', '-e', 'NODE_OPTIONS=--require=/tmp/preload.cjs', name, 'n8n', 'execute', '--id=TaskRecovery'+key, '--rawOutput'], text=True, capture_output=True, timeout=90)
             data = json.JSONDecoder().raw_decode(execution.stdout[execution.stdout.index('{\n  "data"'):])[0]
             requests = [json.loads(line) for line in run('exec', name, 'cat', '/tmp/requests.jsonl').splitlines()]
-            assert len(requests) == (2 if key == 'expiry' else 1), requests
+            assert len(requests) == (0 if key.startswith('invalid') else 2 if key == 'expiry' else 1), requests
             assert all(r['method']=='GET' and r['oauth'] for r in requests), requests
             if key in ['audio', 'video']:
                 assert execution.returncode==0 and data['finished'], data
@@ -77,7 +90,9 @@ with tempfile.TemporaryDirectory(prefix='picsart-task-recovery-') as tmp:
             else:
                 assert execution.returncode!=0 and data['status']=='error', data
                 error=data['data']['resultData']['error'];output={'error':error.get('message',''),'description':error.get('description','')}
-                assert 'saved-task' in output['description'], output
+                if key.startswith('invalid'):
+                    assert 'not a URL or path' in output['error'] + output['description'], output
+                else: assert 'saved-task' in output['description'], output
                 assert 'data' not in data['data']['resultData']['runData']['Subject'][0], data
                 if key=='expiry':
                     assert 'polling limit' in output['error'], output
